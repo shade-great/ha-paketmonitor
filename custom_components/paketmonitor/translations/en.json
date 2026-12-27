@@ -146,11 +146,41 @@
       },
       "bestellt": {
         "name": "Ordered"
+      },
+      "naechste_lieferung": {
+        "name": "Next delivery"
       }
     },
     "button": {
       "abrufen": {
         "name": "Check now"
+      }
+    },
+    "binary_sensor": {
+      "postfach": {
+        "name": "Mailbox connected"
+      }
+    },
+    "calendar": {
+      "lieferungen": {
+        "name": "Expected deliveries"
+      }
+    },
+    "event": {
+      "paketstatus": {
+        "name": "Parcel status changed",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "bestellt": "Ordered",
+              "unterwegs": "On the way",
+              "heute": "Arriving today",
+              "abholbereit": "Ready for pickup",
+              "problem": "Delivery problem",
+              "zugestellt": "Delivered"
+            }
+          }
+        }
       }
     }
   },

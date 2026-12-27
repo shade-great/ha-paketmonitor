@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.4.0
+- Sensor „Nächste Lieferung“ mit Tag, Shop, Paketdienst und Zeitfenster.
+- Ereignis „Paketstatus geändert“ als Auslöser für Automationen.
+- Kalender „Erwartete Lieferungen“.
+- Sensor „Postfach verbunden“ zeigt, wenn der Abruf nicht mehr klappt.
+- Beispiel-Button zeigt die nächste Lieferung.
+
 ## 1.3.0
 - Auswahl des Mailanbieters mit passender Anleitung: Gmail, GMX, WEB.DE, Telekom, iCloud, Yahoo, freenet, Vodafone, IONOS, mailbox.org, Posteo oder eigener Server.
 - Hinweis für Outlook.com und Hotmail, die keine Anmeldung mit Passwort erlauben.

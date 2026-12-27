@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -13,6 +13,7 @@ from homeassistant.components.sensor import (
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from .const import (
     STATUS_DELIVERED,
@@ -23,6 +24,7 @@ from .const import (
     STATUS_TRANSIT,
 )
 from .coordinator import PaketmonitorConfigEntry, PaketmonitorCoordinator
+from .deliveries import delivery_text, upcoming
 from .entity import PaketmonitorEntity
 
 PARALLEL_UPDATES = 0
@@ -49,6 +51,7 @@ async def async_setup_entry(
             ParcelsSensor(coordinator),
             ArchiveSensor(coordinator),
             *(CounterSensor(coordinator, key) for key in COUNTERS),
+            NextDeliverySensor(coordinator),
             LastCheckSensor(coordinator),
         ]
     )
@@ -102,6 +105,38 @@ class CounterSensor(PaketmonitorEntity, SensorEntity):
     @property
     def native_value(self) -> int:
         return sum(p["status"] in self._statuses for p in self.coordinator.data)
+
+
+class NextDeliverySensor(PaketmonitorEntity, SensorEntity):
+    """Tag der nächsten erwarteten Lieferung."""
+
+    _attr_device_class = SensorDeviceClass.DATE
+    _attr_icon = "mdi:calendar-clock"
+    _unrecorded_attributes = frozenset({"text"})
+
+    def __init__(self, coordinator: PaketmonitorCoordinator) -> None:
+        super().__init__(coordinator, "sensor", "naechste_lieferung")
+
+    @property
+    def native_value(self) -> date | None:
+        deliveries = upcoming(self.coordinator.data, dt_util.now().date())
+        return deliveries[0][0] if deliveries else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        today = dt_util.now().date()
+        deliveries = upcoming(self.coordinator.data, today)
+        if not deliveries:
+            return {"text": "Keine Lieferung angekündigt", "count": 0}
+        day, parcel = deliveries[0]
+        return {
+            "text": delivery_text(day, parcel, today),
+            "count": sum(other == day for other, _ in deliveries),
+            **{
+                key: parcel[key]
+                for key in ("title", "carrier_name", "status", "eta_end", "window", "place")
+            },
+        }
 
 
 class LastCheckSensor(PaketmonitorEntity, SensorEntity):

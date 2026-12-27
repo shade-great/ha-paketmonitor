@@ -207,3 +207,39 @@ async def test_anbieter(hass, imap):
     r = await start(hass, "gmail", email="gmail@gmail.com", password="geheim"); assert r["reason"] == "already_configured"
     imap.password = "Größe 1"; r = await start(hass, "freenet", email="d@freenet.de", password="Größe 1"); assert r["step_id"] == "options"
     r = await start(hass, "freenet", email="e@freenet.de", password="Größe 2"); assert r["errors"] == {"base": "invalid_auth"}
+
+def P(status="unterwegs", eta=None, eta_end=None, window=None, title="Shop"):
+    return {"status": status, "eta": eta, "eta_end": eta_end, "window": window, "title": title}
+
+def test_naechste_lieferung():
+    from datetime import date
+    from custom_components.paketmonitor.deliveries import calendar_span, delivery_text, upcoming
+    t = date(2026, 12, 29)
+    f = lambda *p: [(d.isoformat(), x["title"], delivery_text(d, x, t)) for d, x in upcoming(p, t)]
+    assert f(P(), P("zugestellt", "2026-12-29"), P("abholbereit", "2026-12-29"), P(eta="2026-12-28")) == []
+    assert f(P(eta="2026-12-30", title="B"), P("heute", "2026-12-29", window="10:00–12:30", title="A")) == [("2026-12-29", "A", "Heute: A, 10:00–12:30 Uhr"), ("2026-12-30", "B", "Morgen: B")]
+    assert f(P("bestellt", "2026-12-28", "2027-01-02")) == [("2026-12-29", "Shop", "Heute bis Sa. 02.01.: Shop")]
+    assert f(P("bestellt", "2026-12-31", title="Z"), P(eta="2026-12-31", title="Y"))[0][1:] == ("Y", "Do. 31.12.: Y")
+    a = calendar_span(P("heute", "2026-12-29", window="10:00–12:30"), UTC); assert (a[0].hour, a[1].hour, a[1].minute) == (10, 12, 30)
+    assert calendar_span(P("bestellt", "2026-12-28", "2026-12-30", "10:00–12:00"), UTC) == (date(2026, 12, 28), date(2026, 12, 31))
+    assert calendar_span(P("heute", "2026-12-29", window="25:00–26:00"), UTC) == (t, date(2026, 12, 30))
+
+async def test_neue_entitaeten(hass, imap):
+    from homeassistant.util import dt as dt_util
+    n = dt_util.now(); g = lambda i: hass.states.get(i)
+    imap.add(fwd(D, "Ihre LAMPENWELT Sendung ist unterwegs", f"Sendungsnummer: {DN}\nZustellung: {n + timedelta(days=1):%d.%m.%Y}", n - timedelta(hours=1)))
+    e, calls = await setup(hass, imap); ev = "event.paketmonitor_paketstatus"
+    assert g(ev).state == "unknown", "erstes Einlesen ist kein Ereignis"
+    s = g("sensor.paketmonitor_naechste_lieferung"); assert s.state == (n + timedelta(days=1)).date().isoformat() and s.attributes["text"] == "Morgen: LAMPENWELT"
+    assert g("binary_sensor.paketmonitor_postfach").state == "on" and g("calendar.paketmonitor_lieferungen").attributes["message"] == "DHL: LAMPENWELT"
+    r = await hass.services.async_call("calendar", "get_events", {"entity_id": "calendar.paketmonitor_lieferungen", "duration": {"days": 5}}, blocking=True, return_response=True)
+    assert [x["summary"] for x in r["calendar.paketmonitor_lieferungen"]["events"]] == ["DHL: LAMPENWELT"]
+    imap.add(fwd(D, "Ihre LAMPENWELT Sendung kommt heute", f"Sendungsnummer {DN}\nzwischen 10:00 und 12:30 Uhr", n)); await refresh(hass, e)
+    x = g(ev); assert x.attributes["event_type"] == "heute" and x.attributes["title"] == "LAMPENWELT" and x.attributes["window"] == "10:00–12:30"
+    assert g("sensor.paketmonitor_naechste_lieferung").attributes["text"] == "Heute: LAMPENWELT, 10:00–12:30 Uhr"
+    await refresh(hass, e); assert g(ev).last_updated == x.last_updated
+    imap.password = "neu"; await refresh(hass, e)
+    assert g("binary_sensor.paketmonitor_postfach").state == "off" and g("sensor.paketmonitor_pakete").state == "unavailable" and g(ev).state == x.state
+    imap.password = "geheim"; await refresh(hass, e); assert g("binary_sensor.paketmonitor_postfach").state == "on" and g(ev).last_updated == x.last_updated
+    imap.add(fwd(D, "Ihre LAMPENWELT Sendung liegt am gewünschten Ablageort", f"Sendungsnummer {DN}", n + timedelta(minutes=1))); await refresh(hass, e)
+    assert g(ev).attributes["event_type"] == "zugestellt" and g("sensor.paketmonitor_naechste_lieferung").state == "unknown" and g("calendar.paketmonitor_lieferungen").state == "off"

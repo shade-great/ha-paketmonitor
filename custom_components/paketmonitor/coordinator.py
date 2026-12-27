@@ -12,6 +12,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD, CONF_PORT
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
@@ -79,6 +80,7 @@ class PaketmonitorCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
         self._quiet = True  # erstes Einlesen ohne Meldungen
         self._lock = asyncio.Lock()
         self.last_check: datetime | None = None
+        self.status_signal = f"{DOMAIN}_{entry.entry_id}_status"
 
     async def async_load(self) -> None:
         """Lädt die gespeicherte Paketliste, damit sie nach dem Start sofort da ist."""
@@ -174,6 +176,7 @@ class PaketmonitorCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
         if not quiet:  # beim ersten Einlesen keine Flut an alten Meldungen
             for parcel in changed.values():
                 if parcel["id"] in self._list.parcels:
+                    async_dispatcher_send(self.hass, self.status_signal, parcel)
                     await self._async_notify(parcel)
         return result
 

@@ -1,5 +1,8 @@
 type: custom:button-card
 entity: sensor.paketmonitor_pakete
+triggers_update:
+  - sensor.paketmonitor_pakete
+  - sensor.paketmonitor_naechste_lieferung
 name: Paket Monitor
 size: 30px
 show_name: true
@@ -53,6 +56,15 @@ state_display: |
       .replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
     const text = { problem: 'Problem', abholbereit: 'Abholbereit', heute: 'Heute' };
     const treffer = alle(variables.art);
+    // Nächste Lieferung mit Tag und Shop, falls ein Termin bekannt ist
+    const n = states['sensor.paketmonitor_naechste_lieferung'];
+    if (['unterwegs', 'bestellt'].includes(variables.art) && n && n.attributes.title) {
+      const a = n.attributes;
+      const tag = a.text.slice(0, a.text.indexOf(': '));
+      const rest = p.filter((x) => x.status !== 'zugestellt').length - 1;
+      return tag + ': ' + kurz(a.title) + (a.window ? ', ' + a.window + ' Uhr' : '') +
+        (rest > 0 ? ' | +' + rest : '');
+    }
     if (variables.art === 'bestellt') return treffer.length + ' bestellt';
     if (variables.art === 'unterwegs') {
       const b = alle('bestellt').length;

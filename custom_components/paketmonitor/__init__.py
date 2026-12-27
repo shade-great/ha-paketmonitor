@@ -18,7 +18,13 @@ from homeassistant.loader import async_get_integration
 from .const import CONF_CARRIERS, DOMAIN
 from .coordinator import PaketmonitorConfigEntry, PaketmonitorCoordinator, storage
 
-PLATFORMS = [Platform.BUTTON, Platform.SENSOR]
+PLATFORMS = [
+    Platform.BINARY_SENSOR,
+    Platform.BUTTON,
+    Platform.CALENDAR,
+    Platform.EVENT,
+    Platform.SENSOR,
+]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 

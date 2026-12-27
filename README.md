@@ -9,6 +9,7 @@ Liest Versand- und Bestellmails aus einem Postfach und zeigt den Status aller Pa
 - **Paketdienste:** DHL, Hermes, DPD, GLS, UPS, FedEx, Amazon
 - **Bestellungen:** Amazon und andere Online-Shops, mit Liefertermin, falls genannt
 - **Archiv und Verlauf** je Paket
+- **Für Automationen:** nächste Lieferung, Kalender und ein Ereignis bei jedem Statuswechsel
 - **Nur lesend:** Am Postfach wird nichts verändert. Alle Daten bleiben in Home Assistant, es gibt keine Abfragen bei Paketdiensten oder anderen Servern.
 
 Der Status ist deshalb so aktuell wie die letzte Mail. Ausgewertet werden vor allem deutsche Mails.
@@ -47,7 +48,31 @@ Einen Button fürs Haupt-Dashboard gibt es in [`beispiele/button.yaml`](beispiel
 
 ## Entitäten
 `sensor.paketmonitor_pakete`, `_archiv`, `_bestellt`, `_unterwegs`, `_heute`, `_handeln`, `_zugestellt`, `_letzter_abruf` und `button.paketmonitor_abrufen`.
+
+| Entität | Bedeutung |
+|---|---|
+| `sensor.paketmonitor_naechste_lieferung` | Datum der nächsten Lieferung, der fertige Satz steht im Attribut `text` |
+| `event.paketmonitor_paketstatus` | löst bei jedem Statuswechsel aus, unabhängig von den Handy-Meldungen |
+| `calendar.paketmonitor_lieferungen` | offene Pakete mit bekanntem Termin |
+| `binary_sensor.paketmonitor_postfach` | aus, wenn der letzte Abruf gescheitert ist |
+
 Aktion `paketmonitor.paket_entfernen` löscht ein Paket (ID steht im Attribut `pakete`).
+
+## Beispiel für eine Automation
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.paketmonitor_paketstatus
+    not_from: unavailable
+    not_to: [unavailable, unknown]
+conditions:
+  - "{{ trigger.to_state.attributes.event_type == 'heute' }}"
+actions:
+  - action: notify.mobile_app_dein_handy  # ANPASSEN
+    data:
+      title: "{{ trigger.to_state.attributes.carrier_name }}: {{ trigger.to_state.attributes.title }}"
+      message: "Kommt heute"
+```
 
 ## Karte in ein anderes Dashboard einbauen
 `type: custom:paketmonitor-card`

@@ -146,11 +146,41 @@
       },
       "bestellt": {
         "name": "Bestellt"
+      },
+      "naechste_lieferung": {
+        "name": "Nächste Lieferung"
       }
     },
     "button": {
       "abrufen": {
         "name": "Jetzt abrufen"
+      }
+    },
+    "binary_sensor": {
+      "postfach": {
+        "name": "Postfach verbunden"
+      }
+    },
+    "calendar": {
+      "lieferungen": {
+        "name": "Erwartete Lieferungen"
+      }
+    },
+    "event": {
+      "paketstatus": {
+        "name": "Paketstatus geändert",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "bestellt": "Bestellt",
+              "unterwegs": "Unterwegs",
+              "heute": "Kommt heute",
+              "abholbereit": "Abholbereit",
+              "problem": "Zustellproblem",
+              "zugestellt": "Zugestellt"
+            }
+          }
+        }
       }
     }
   },
