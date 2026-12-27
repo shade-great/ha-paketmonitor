@@ -52,5 +52,8 @@ Aktion `paketmonitor.paket_entfernen` löscht ein Paket (ID steht im Attribut `p
 ## Hinweis
 Dieses Projekt steht in keiner Verbindung zu den genannten Paketdiensten und Shops. Bitte in Fehlermeldungen keine echten Mails, Adressen oder Sendungsnummern veröffentlichen.
 
+## Entstehung
+Entwickelt mit Unterstützung von KI (Claude), getestet und gepflegt von Shade-great.
+
 ## Lizenz
 [MIT](LICENSE)
