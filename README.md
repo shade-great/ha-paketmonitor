@@ -1,3 +1,5 @@
+<img src="custom_components/paketmonitor/brand/icon@2x.png" alt="Paketmonitor-Icon" width="120">
+
 # Paketmonitor für Home Assistant
 
 Liest Versand- und Bestellmails aus einem Postfach und zeigt den Status aller Pakete auf einer eigenen Dashboard-Karte. Auf Wunsch kommt bei Änderungen eine Meldung aufs Handy.

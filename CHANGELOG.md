@@ -4,6 +4,7 @@
 - Auswahl des Mailanbieters mit passender Anleitung: Gmail, GMX, WEB.DE, Telekom, iCloud, Yahoo, freenet, Vodafone, IONOS, mailbox.org, Posteo oder eigener Server.
 - Hinweis für Outlook.com und Hotmail, die keine Anmeldung mit Passwort erlauben.
 - Passwörter mit Umlauten funktionieren.
+- Neues Icon.
 
 ## 1.2.1
 - Der Mailabruf läuft im Hintergrund, Home Assistant wartet beim Start nicht mehr darauf.
