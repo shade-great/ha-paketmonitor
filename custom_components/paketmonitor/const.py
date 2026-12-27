@@ -4,6 +4,7 @@ from __future__ import annotations
 
 DOMAIN = "paketmonitor"
 
+CONF_PROVIDER = "provider"
 CONF_SERVER = "server"
 CONF_FOLDER = "folder"
 CONF_INTERVAL = "interval"
@@ -24,21 +25,6 @@ ORDER_STALE_DAYS = 60  # Bestellungen dürfen länger ohne neue Mail bleiben
 PARSER_VERSION = 2  # erhöht: vorhandene Mails werden einmal nachgelesen
 MAX_ARCHIVE = 200  # Obergrenze, damit die Übersicht schnell bleibt
 STALE_DAYS = 21  # Pakete ohne neue Mail wandern danach ins Archiv
-
-# IMAP-Server gängiger Anbieter, damit nur die Adresse nötig ist
-IMAP_SERVERS = {
-    "gmail.com": "imap.gmail.com",
-    "googlemail.com": "imap.gmail.com",
-    "gmx.de": "imap.gmx.net",
-    "gmx.net": "imap.gmx.net",
-    "web.de": "imap.web.de",
-    "t-online.de": "secureimap.t-online.de",
-    "icloud.com": "imap.mail.me.com",
-    "me.com": "imap.mail.me.com",
-    "freenet.de": "mx.freenet.de",
-    "posteo.de": "posteo.de",
-    "mailbox.org": "imap.mailbox.org",
-}
 
 STATUS_ORDERED = "bestellt"
 STATUS_TRANSIT = "unterwegs"

@@ -38,6 +38,7 @@ from .const import (
     CONF_INTERVAL,
     CONF_LOOKBACK,
     CONF_NOTIFY,
+    CONF_PROVIDER,
     CONF_SERVER,
     DEFAULT_ARCHIVE_AFTER,
     DEFAULT_ARCHIVE_DAYS,
@@ -47,10 +48,17 @@ from .const import (
     DEFAULT_LOOKBACK,
     DEFAULT_PORT,
     DOMAIN,
-    IMAP_SERVERS,
     NOTIFY_EVENTS,
 )
 from .mailbox import CannotConnect, FolderNotFound, InvalidAuth, check_login
+from .providers import (
+    BY_DOMAIN,
+    MICROSOFT,
+    OTHER,
+    PROVIDERS,
+    clean_password,
+    is_microsoft,
+)
 
 EMAIL = TextSelector(TextSelectorConfig(type=TextSelectorType.EMAIL, autocomplete="off"))
 SECRET = TextSelector(
@@ -146,6 +154,7 @@ class PaketmonitorConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         self._data: dict[str, Any] = {}
+        self._provider = OTHER
 
     @staticmethod
     @callback
@@ -170,52 +179,100 @@ class PaketmonitorConfigFlow(ConfigFlow, domain=DOMAIN):
             return {"base": "cannot_connect"}
         return {}
 
-    @staticmethod
-    def _password(value: str, server: str) -> str:
-        """Google zeigt App-Passwörter mit Leerzeichen an, die nicht dazugehören."""
-        return "".join(value.split()) if server == "imap.gmail.com" else value
-
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Schritt 1: E-Mail-Adresse und Passwort."""
-        errors: dict[str, str] = {}
+        """Schritt 1: Anbieter wählen."""
         if user_input is not None:
-            email = user_input[CONF_EMAIL].strip()
-            local, _, domain = email.rpartition("@")
-            if not local or "." not in domain:
-                errors[CONF_EMAIL] = "invalid_email"
-            else:
-                await self.async_set_unique_id(email.lower())
-                self._abort_if_unique_id_configured()
-                server = IMAP_SERVERS.get(domain.lower())
-                self._data = {
-                    CONF_EMAIL: email,
-                    CONF_PASSWORD: self._password(user_input[CONF_PASSWORD], server or ""),
-                    CONF_SERVER: server or f"imap.{domain.lower()}",
-                    CONF_PORT: DEFAULT_PORT,
-                    CONF_FOLDER: DEFAULT_FOLDER,
-                }
-                if server is None:
-                    return await self.async_step_server()
-                errors = await self._async_check(self._data)
-                if not errors:
-                    return await self.async_step_options()
+            if user_input[CONF_PROVIDER] == MICROSOFT:
+                return await self.async_step_microsoft()
+            self._provider = user_input[CONF_PROVIDER]
+            return self._show_login()
+        options = [
+            SelectOptionDict(value=key, label=provider.name or key)
+            for key, provider in PROVIDERS.items()
+        ]
+        options.insert(-1, SelectOptionDict(value=MICROSOFT, label=MICROSOFT))
         return self.async_show_form(
             step_id="user",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_PROVIDER, default="gmail"): SelectSelector(
+                        SelectSelectorConfig(
+                            options=options,
+                            mode=SelectSelectorMode.DROPDOWN,
+                            translation_key=CONF_PROVIDER,
+                        )
+                    )
+                }
+            ),
+        )
+
+    async def async_step_microsoft(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Erklärt, warum Microsoft nicht geht, und führt zurück zur Auswahl."""
+        if user_input is not None:
+            return await self.async_step_user()
+        return self.async_show_form(step_id="microsoft", data_schema=vol.Schema({}))
+
+    def _show_login(
+        self, email: str | None = None, errors: dict[str, str] | None = None
+    ) -> ConfigFlowResult:
+        provider = PROVIDERS[self._provider]
+        german = self.hass.config.language.startswith("de")
+        return self.async_show_form(
+            step_id="login",
             data_schema=self.add_suggested_values_to_schema(
                 vol.Schema(
                     {vol.Required(CONF_EMAIL): EMAIL, vol.Required(CONF_PASSWORD): SECRET}
                 ),
-                {CONF_EMAIL: (user_input or {}).get(CONF_EMAIL)},
+                {CONF_EMAIL: email},
             ),
-            errors=errors,
+            description_placeholders={
+                "hint": provider.hint if german else provider.hint_en
+            },
+            errors=errors or {},
         )
+
+    async def async_step_login(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Schritt 2: E-Mail-Adresse und Passwort."""
+        if user_input is None:
+            return self._show_login()
+        provider = PROVIDERS[self._provider]
+        email = user_input[CONF_EMAIL].strip()
+        local, _, domain = email.rpartition("@")
+        domain = domain.lower()
+        known = BY_DOMAIN.get(domain)
+        if not local or "." not in domain:
+            return self._show_login(email, {CONF_EMAIL: "invalid_email"})
+        if is_microsoft(domain):
+            return self._show_login(email, {CONF_EMAIL: "microsoft"})
+        if self._provider == OTHER and known:
+            provider = PROVIDERS[known]  # Server ist doch bekannt
+        elif known != self._provider and (known or not provider.own_domains):
+            return self._show_login(email, {CONF_EMAIL: "wrong_provider"})
+        await self.async_set_unique_id(email.lower())
+        self._abort_if_unique_id_configured()
+        self._data = {
+            CONF_EMAIL: email,
+            CONF_PASSWORD: clean_password(user_input[CONF_PASSWORD], provider.server),
+            CONF_SERVER: provider.server or f"imap.{domain}",
+            CONF_PORT: DEFAULT_PORT,
+            CONF_FOLDER: DEFAULT_FOLDER,
+        }
+        if not provider.server:
+            return await self.async_step_server()
+        if errors := await self._async_check(self._data):
+            return self._show_login(email, errors)
+        return await self.async_step_options()
 
     async def async_step_server(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Schritt 1b: nur bei unbekanntem Anbieter."""
+        """Schritt 2b: nur bei unbekanntem Anbieter."""
         errors: dict[str, str] = {}
         if user_input is not None:
             self._data.update(user_input)
@@ -223,20 +280,7 @@ class PaketmonitorConfigFlow(ConfigFlow, domain=DOMAIN):
             if not errors:
                 return await self.async_step_options()
             if errors["base"] == "invalid_auth":
-                self._data.pop(CONF_PASSWORD)
-                return self.async_show_form(
-                    step_id="user",
-                    data_schema=self.add_suggested_values_to_schema(
-                        vol.Schema(
-                            {
-                                vol.Required(CONF_EMAIL): EMAIL,
-                                vol.Required(CONF_PASSWORD): SECRET,
-                            }
-                        ),
-                        {CONF_EMAIL: self._data[CONF_EMAIL]},
-                    ),
-                    errors=errors,
-                )
+                return self._show_login(self._data[CONF_EMAIL], errors)
         return self.async_show_form(
             step_id="server",
             data_schema=_server_schema(
@@ -248,7 +292,7 @@ class PaketmonitorConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_options(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Schritt 2: Meldungen und Verhalten."""
+        """Schritt 3: Meldungen und Verhalten."""
         if user_input is not None:
             return self.async_create_entry(
                 title=self._data[CONF_EMAIL], data=self._data, options=user_input
@@ -270,7 +314,7 @@ class PaketmonitorConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reauth_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
-            password = self._password(user_input[CONF_PASSWORD], entry.data[CONF_SERVER])
+            password = clean_password(user_input[CONF_PASSWORD], entry.data[CONF_SERVER])
             errors = await self._async_check({**entry.data, CONF_PASSWORD: password})
             if not errors:
                 return self.async_update_reload_and_abort(
@@ -292,7 +336,7 @@ class PaketmonitorConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             new = {**entry.data, **user_input}
             if user_input.get(CONF_PASSWORD):
-                new[CONF_PASSWORD] = self._password(
+                new[CONF_PASSWORD] = clean_password(
                     user_input[CONF_PASSWORD], new[CONF_SERVER]
                 )
             else:

@@ -8,9 +8,11 @@ from samples import mail, fwd, D, A, DN
 DOM = "paketmonitor"
 OPT = {"notify": ["mobile_app_test"], "events": ["heute","abholbereit","problem","zugestellt"], "carriers": ["dhl","amazon"], "interval": 10, "lookback": 14, "archive_after": 1, "archive_days": 90}
 
-async def start(hass, **u):
+async def start(hass, provider="gmail", **u):
     r = await hass.config_entries.flow.async_init(DOM, context={"source": "user"})
     assert r["step_id"] == "user"
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"provider": provider})
+    assert r["step_id"] == "login" and r["description_placeholders"]["hint"]
     return await hass.config_entries.flow.async_configure(r["flow_id"], u)
 
 async def setup(hass, imap):
@@ -69,7 +71,7 @@ async def test_amazon_sammelmail(hass, imap):
 async def test_fehler_und_server(hass, imap):
     r = await start(hass, email="quatsch", password="x"); assert r["errors"] == {"email": "invalid_email"}
     r = await start(hass, email="a@gmail.com", password="falsch"); assert r["errors"] == {"base": "invalid_auth"}
-    r = await start(hass, email="a@kaputt.example", password="geheim"); assert r["step_id"] == "server"
+    r = await start(hass, "andere", email="a@kaputt.example", password="geheim"); assert r["step_id"] == "server"
     c = hass.config_entries.flow.async_configure
     r = await c(r["flow_id"], {"server": "imap.kaputt.example", "port": 993, "folder": "INBOX"}); assert r["errors"] == {"base": "cannot_connect"}
     r = await c(r["flow_id"], {"server": "mail.gut.example", "port": 993, "folder": "Fehlt"}); assert r["errors"] == {"base": "folder_not_found"}
@@ -186,3 +188,22 @@ async def test_grosses_postfach_in_etappen(hass, imap, monkeypatch, uid_last):
     assert state(hass).state == "6" and not calls
     assert sum("EXAMINE" in l for l in imap.log) > 2 and sum("HEADER" in l for l in imap.log) < 15
     imap.add(fwd(D, "Ihre Laden0 Sendung kommt heute", "Sendungsnummer 00340999999999999900", n)); await refresh(hass, e); assert len(calls) == 1
+
+async def test_anbieter(hass, imap):
+    from custom_components.paketmonitor.providers import PROVIDERS
+    f = hass.config_entries.flow
+    r = await f.async_init(DOM, context={"source": "user"}); r = await f.async_configure(r["flow_id"], {"provider": "microsoft"})
+    assert r["step_id"] == "microsoft"; r = await f.async_configure(r["flow_id"], {}); assert r["step_id"] == "user"
+    for key, p in PROVIDERS.items():
+        for d in p.domains or ("firma.example",):
+            r = await start(hass, key, email=f"{key}@{d}", password="geheim")
+            assert r["step_id"] == ("options" if p.server else "server"), (key, d, r)
+            if p.server: r = await f.async_configure(r["flow_id"], {**OPT, "notify": []}); assert r["data"]["server"] == p.server and r["data"]["port"] == 993
+    for key, mail_, err in (("gmx", "a@web.de", "wrong_provider"), ("gmx", "a@firma.example", "wrong_provider"), ("andere", "a@hotmail.de", "microsoft"), ("gmail", "a@outlook.com", "microsoft")):
+        r = await start(hass, key, email=mail_, password="geheim"); assert r["errors"] == {"email": err}, r
+    r = await start(hass, "gmail", email="a@firma2.example", password="ge he im"); assert r["step_id"] == "options"
+    r = await start(hass, "andere", email="b@web.de", password="geheim"); assert r["step_id"] == "options"
+    r = await start(hass, "gmx", email="c@gmx.de", password="ge heim"); assert r["errors"] == {"base": "invalid_auth"}
+    r = await start(hass, "gmail", email="gmail@gmail.com", password="geheim"); assert r["reason"] == "already_configured"
+    imap.password = "Größe 1"; r = await start(hass, "freenet", email="d@freenet.de", password="Größe 1"); assert r["step_id"] == "options"
+    r = await start(hass, "freenet", email="e@freenet.de", password="Größe 2"); assert r["errors"] == {"base": "invalid_auth"}

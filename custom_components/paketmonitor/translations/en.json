@@ -2,16 +2,27 @@
   "config": {
     "step": {
       "user": {
-        "title": "Connect mailbox",
+        "title": "Choose your mail provider",
         "description": "Which mailbox should be searched for shipping mails? It is only read, nothing is changed or deleted.",
         "data": {
+          "provider": "Provider"
+        }
+      },
+      "login": {
+        "title": "Connect mailbox",
+        "description": "{hint}",
+        "data": {
           "email": "Email address",
-          "password": "App password"
+          "password": "Password"
         },
         "data_description": {
-          "email": "For example the Gmail address your shipping mails are forwarded to.",
-          "password": "Gmail always needs an app password. Other providers need one if two-factor sign-in is active."
+          "email": "Preferably a separate mailbox that only receives forwarded shipping mails.",
+          "password": "Only stored in your Home Assistant."
         }
+      },
+      "microsoft": {
+        "title": "Outlook.com and Hotmail",
+        "description": "Microsoft no longer allows these mailboxes to sign in with a password or app password, so a direct connection is not possible yet.\n\n**What works instead:** Create a separate mailbox with another provider and forward your shipping mails there with an Outlook rule. Then connect that mailbox.\n\nSubmit to return to the selection."
       },
       "server": {
         "title": "Mail server",
@@ -43,7 +54,7 @@
         "title": "New password needed",
         "description": "The mailbox {email} rejected the sign-in.",
         "data": {
-          "password": "App password"
+          "password": "Password"
         }
       },
       "reconfigure": {
@@ -53,15 +64,17 @@
           "server": "IMAP server",
           "port": "Port (SSL)",
           "folder": "Folder",
-          "password": "App password"
+          "password": "Password"
         }
       }
     },
     "error": {
       "invalid_email": "This is not a valid email address.",
-      "invalid_auth": "Sign-in rejected. Check address and app password.",
+      "invalid_auth": "Sign-in rejected. Check address and password and the notes above.",
       "cannot_connect": "The mail server cannot be reached.",
-      "folder_not_found": "This folder does not exist."
+      "folder_not_found": "This folder does not exist.",
+      "microsoft": "Outlook.com and Hotmail do not allow password sign-in. Please forward shipping mails to another mailbox and connect that one.",
+      "wrong_provider": "This address does not belong to the selected provider."
     },
     "abort": {
       "already_configured": "This mailbox is already set up.",
@@ -99,6 +112,12 @@
         "abholbereit": "is ready for pickup",
         "problem": "has a delivery problem",
         "zugestellt": "was delivered"
+      }
+    },
+    "provider": {
+      "options": {
+        "microsoft": "Outlook.com / Hotmail",
+        "andere": "Other provider"
       }
     }
   },

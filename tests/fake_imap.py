@@ -15,6 +15,9 @@ class FakeImap:
                     if cmd.startswith("CAPABILITY"): w("* CAPABILITY IMAP4rev1\r\n" + tag + " OK fertig\r\n")
                     elif cmd.startswith("LOGIN"):
                         w(tag + (" OK fertig\r\n" if outer.password in rest else " NO [AUTHENTICATIONFAILED]\r\n"))
+                    elif cmd.startswith("AUTHENTICATE PLAIN"):
+                        import base64; w("+ \r\n"); got = base64.b64decode(self.rfile.readline()).decode().split("\0")[2]
+                        w(tag + (" OK fertig\r\n" if got == outer.password else " NO [AUTHENTICATIONFAILED]\r\n"))
                     elif cmd.startswith(("EXAMINE", "SELECT")):
                         name = re.search(r'"(.*)"', rest).group(1)
                         w(f"* {len(outer.mails)} EXISTS\r\n* OK [UIDVALIDITY 7] ok\r\n{tag} OK [READ-ONLY]\r\n" if name in outer.folders else f"{tag} NO weg\r\n")

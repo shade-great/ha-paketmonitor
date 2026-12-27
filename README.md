@@ -13,14 +13,15 @@ Der Status ist deshalb so aktuell wie die letzte Mail. Ausgewertet werden vor al
 
 ## Voraussetzungen
 - Home Assistant 2026.10 oder neuer
-- Ein Postfach mit IMAP-Zugang. Empfohlen ist ein eigenes Postfach, an das nur Versandmails weitergeleitet werden. Gmail braucht ein App-Passwort.
+- Ein Postfach mit IMAP-Zugang. Empfohlen ist ein eigenes Postfach, an das nur Versandmails weitergeleitet werden. Der Einrichtungsdialog zeigt je Anbieter, welches Passwort nötig ist.
+- Outlook.com und Hotmail gehen nicht direkt, weil Microsoft keine Anmeldung mit Passwort mehr erlaubt. Dort hilft eine Weiterleitung an ein anderes Postfach.
 
 ## Installation über HACS
 1. HACS > Menü (drei Punkte) > Benutzerdefinierte Repositories.
 2. `https://github.com/Shade-great/ha-paketmonitor` mit dem Typ „Integration“ hinzufügen.
 3. „Paketmonitor“ herunterladen und Home Assistant neu starten.
 4. Einstellungen > Geräte & Dienste > Integration hinzufügen > „Paketmonitor“.
-5. E-Mail-Adresse und App-Passwort eingeben, danach Meldungen und Paketdienste wählen.
+5. Mailanbieter wählen, E-Mail-Adresse und Passwort eingeben, danach Meldungen und Paketdienste wählen.
 6. Neues Dashboard anlegen und im Raw-Konfigurationseditor den Inhalt von [`beispiele/dashboard.yaml`](beispiele/dashboard.yaml) einfügen.
 7. Seite neu laden (PC: Strg+F5).
 

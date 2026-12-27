@@ -75,10 +75,15 @@ def _open(
         raise CannotConnect(str(err)) from err
     try:
         try:
-            client.login(user, password)
+            if user.isascii() and password.isascii():
+                client.login(user, password)
+            else:  # LOGIN kennt keine Umlaute
+                client.authenticate(
+                    "PLAIN", lambda _: f"\0{user}\0{password}".encode()
+                )
         except imaplib.IMAP4.abort as err:
             raise CannotConnect(str(err)) from err
-        except (imaplib.IMAP4.error, UnicodeEncodeError) as err:
+        except imaplib.IMAP4.error as err:
             raise InvalidAuth from err
         quoted = _utf7(folder).replace("\\", "\\\\").replace('"', '\\"')
         # readonly: am Postfach wird nie etwas verändert

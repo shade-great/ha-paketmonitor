@@ -2,16 +2,27 @@
   "config": {
     "step": {
       "user": {
-        "title": "Postfach verbinden",
+        "title": "Mailanbieter wählen",
         "description": "Welches Postfach soll nach Versandmails durchsucht werden? Es wird nur gelesen, nichts wird verändert oder gelöscht.",
         "data": {
+          "provider": "Anbieter"
+        }
+      },
+      "login": {
+        "title": "Postfach verbinden",
+        "description": "{hint}",
+        "data": {
           "email": "E-Mail-Adresse",
-          "password": "App-Passwort"
+          "password": "Passwort"
         },
         "data_description": {
-          "email": "Zum Beispiel die Gmail-Adresse, an die deine Versandmails weitergeleitet werden.",
-          "password": "Bei Gmail, GMX, Web.de und iCloud ein App-Passwort bzw. anwendungsspezifisches Passwort verwenden, falls dort die Zwei-Faktor-Anmeldung aktiv ist. Bei Gmail ist es Pflicht."
+          "email": "Am besten ein eigenes Postfach, an das nur Versandmails weitergeleitet werden.",
+          "password": "Bleibt nur in deinem Home Assistant gespeichert."
         }
+      },
+      "microsoft": {
+        "title": "Outlook.com und Hotmail",
+        "description": "Microsoft erlaubt für diese Postfächer keine Anmeldung mit Passwort oder App-Passwort mehr. Eine direkte Verbindung ist deshalb noch nicht möglich.\n\n**So geht es trotzdem:** Lege bei einem anderen Anbieter ein eigenes Postfach an und leite die Versandmails in Outlook per Regel dorthin weiter. Verbinde dann dieses Postfach.\n\nMit „OK“ geht es zurück zur Auswahl."
       },
       "server": {
         "title": "Mailserver",
@@ -43,7 +54,7 @@
         "title": "Neues Passwort nötig",
         "description": "Das Postfach {email} hat die Anmeldung abgelehnt.",
         "data": {
-          "password": "App-Passwort"
+          "password": "Passwort"
         }
       },
       "reconfigure": {
@@ -53,15 +64,17 @@
           "server": "IMAP-Server",
           "port": "Port (SSL)",
           "folder": "Ordner",
-          "password": "App-Passwort"
+          "password": "Passwort"
         }
       }
     },
     "error": {
       "invalid_email": "Das ist keine gültige E-Mail-Adresse.",
-      "invalid_auth": "Anmeldung abgelehnt. Bitte Adresse und App-Passwort prüfen.",
+      "invalid_auth": "Anmeldung abgelehnt. Bitte Adresse und Passwort prüfen und die Hinweise oben beachten.",
       "cannot_connect": "Der Mailserver ist nicht erreichbar. Bitte Server und Port prüfen.",
-      "folder_not_found": "Dieser Ordner existiert im Postfach nicht."
+      "folder_not_found": "Dieser Ordner existiert im Postfach nicht.",
+      "microsoft": "Outlook.com und Hotmail erlauben keine Anmeldung mit Passwort. Bitte Versandmails an ein anderes Postfach weiterleiten und dieses verbinden.",
+      "wrong_provider": "Diese Adresse passt nicht zum gewählten Anbieter."
     },
     "abort": {
       "already_configured": "Dieses Postfach ist bereits eingerichtet.",
@@ -99,6 +112,12 @@
         "abholbereit": "zur Abholung bereitliegt",
         "problem": "ein Zustellproblem hat",
         "zugestellt": "zugestellt wurde"
+      }
+    },
+    "provider": {
+      "options": {
+        "microsoft": "Outlook.com / Hotmail",
+        "andere": "Anderer Anbieter"
       }
     }
   },
