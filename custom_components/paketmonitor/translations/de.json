@@ -1,0 +1,150 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Postfach verbinden",
+        "description": "Welches Postfach soll nach Versandmails durchsucht werden? Es wird nur gelesen, nichts wird verändert oder gelöscht.",
+        "data": {
+          "email": "E-Mail-Adresse",
+          "password": "App-Passwort"
+        },
+        "data_description": {
+          "email": "Zum Beispiel die Gmail-Adresse, an die deine Versandmails weitergeleitet werden.",
+          "password": "Bei Gmail, GMX, Web.de und iCloud ein App-Passwort bzw. anwendungsspezifisches Passwort verwenden, falls dort die Zwei-Faktor-Anmeldung aktiv ist. Bei Gmail ist es Pflicht."
+        }
+      },
+      "server": {
+        "title": "Mailserver",
+        "description": "Dieser Anbieter ist nicht hinterlegt. Bitte die IMAP-Daten prüfen.",
+        "data": {
+          "server": "IMAP-Server",
+          "port": "Port (SSL)",
+          "folder": "Ordner"
+        }
+      },
+      "options": {
+        "title": "Meldungen und Verhalten",
+        "description": "Alles lässt sich später über „Konfigurieren“ ändern.",
+        "data": {
+          "notify": "Meldungen senden an",
+          "events": "Melden, wenn ein Paket",
+          "carriers": "Paketdienste und Shops",
+          "interval": "Postfach abrufen alle … Minuten",
+          "lookback": "Beim ersten Start zurückblicken (Tage)",
+          "archive_after": "Zugestellte Pakete ins Archiv nach (Tage)",
+          "archive_days": "Im Archiv aufbewahren (Tage)"
+        },
+        "data_description": {
+          "notify": "Leer lassen, wenn keine Meldungen gewünscht sind.",
+          "lookback": "Beim ersten Einlesen werden keine Meldungen verschickt."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Neues Passwort nötig",
+        "description": "Das Postfach {email} hat die Anmeldung abgelehnt.",
+        "data": {
+          "password": "App-Passwort"
+        }
+      },
+      "reconfigure": {
+        "title": "Postfach anpassen",
+        "description": "Passwort leer lassen, um es beizubehalten.",
+        "data": {
+          "server": "IMAP-Server",
+          "port": "Port (SSL)",
+          "folder": "Ordner",
+          "password": "App-Passwort"
+        }
+      }
+    },
+    "error": {
+      "invalid_email": "Das ist keine gültige E-Mail-Adresse.",
+      "invalid_auth": "Anmeldung abgelehnt. Bitte Adresse und App-Passwort prüfen.",
+      "cannot_connect": "Der Mailserver ist nicht erreichbar. Bitte Server und Port prüfen.",
+      "folder_not_found": "Dieser Ordner existiert im Postfach nicht."
+    },
+    "abort": {
+      "already_configured": "Dieses Postfach ist bereits eingerichtet.",
+      "reauth_successful": "Das neue Passwort wurde gespeichert.",
+      "reconfigure_successful": "Die Änderungen wurden gespeichert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Meldungen und Verhalten",
+        "description": "Alles lässt sich später über „Konfigurieren“ ändern.",
+        "data": {
+          "notify": "Meldungen senden an",
+          "events": "Melden, wenn ein Paket",
+          "carriers": "Paketdienste und Shops",
+          "interval": "Postfach abrufen alle … Minuten",
+          "lookback": "Beim ersten Start zurückblicken (Tage)",
+          "archive_after": "Zugestellte Pakete ins Archiv nach (Tage)",
+          "archive_days": "Im Archiv aufbewahren (Tage)"
+        },
+        "data_description": {
+          "notify": "Leer lassen, wenn keine Meldungen gewünscht sind.",
+          "lookback": "Beim ersten Einlesen werden keine Meldungen verschickt."
+        }
+      }
+    }
+  },
+  "selector": {
+    "events": {
+      "options": {
+        "bestellt": "bestellt wurde",
+        "unterwegs": "unterwegs ist",
+        "heute": "heute kommt",
+        "abholbereit": "zur Abholung bereitliegt",
+        "problem": "ein Zustellproblem hat",
+        "zugestellt": "zugestellt wurde"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "pakete": {
+        "name": "Pakete"
+      },
+      "unterwegs": {
+        "name": "Unterwegs"
+      },
+      "heute": {
+        "name": "Kommt heute"
+      },
+      "handeln": {
+        "name": "Abholung oder Problem"
+      },
+      "zugestellt": {
+        "name": "Zugestellt"
+      },
+      "letzter_abruf": {
+        "name": "Letzter Abruf"
+      },
+      "archiv": {
+        "name": "Archiv"
+      },
+      "bestellt": {
+        "name": "Bestellt"
+      }
+    },
+    "button": {
+      "abrufen": {
+        "name": "Jetzt abrufen"
+      }
+    }
+  },
+  "services": {
+    "paket_entfernen": {
+      "name": "Paket entfernen",
+      "description": "Entfernt ein Paket aus der Übersicht.",
+      "fields": {
+        "id": {
+          "name": "ID",
+          "description": "ID aus dem Attribut „pakete“ des Sensors."
+        }
+      }
+    }
+  }
+}

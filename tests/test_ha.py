@@ -1,0 +1,188 @@
+from datetime import datetime, timedelta, UTC
+import pytest
+from homeassistant import config_entries
+from homeassistant.data_entry_flow import FlowResultType as T
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
+from samples import mail, fwd, D, A, DN
+DOM = "paketmonitor"
+OPT = {"notify": ["mobile_app_test"], "events": ["heute","abholbereit","problem","zugestellt"], "carriers": ["dhl","amazon"], "interval": 10, "lookback": 14, "archive_after": 1, "archive_days": 90}
+
+async def start(hass, **u):
+    r = await hass.config_entries.flow.async_init(DOM, context={"source": "user"})
+    assert r["step_id"] == "user"
+    return await hass.config_entries.flow.async_configure(r["flow_id"], u)
+
+async def setup(hass, imap):
+    calls = async_mock_service(hass, "notify", "mobile_app_test")
+    r = await start(hass, email="test@gmail.com", password="ge he im")
+    assert r["type"] is T.FORM and r["step_id"] == "options", r
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], OPT)
+    assert r["type"] is T.CREATE_ENTRY; await hass.async_block_till_done(wait_background_tasks=True)
+    return r["result"], calls
+
+async def refresh(hass, e): await e.runtime_data.async_refresh(); await hass.async_block_till_done(wait_background_tasks=True)
+
+async def test_ablauf(hass, imap):
+    now = datetime.now(UTC)
+    imap.add(fwd(D, "Ihre LAMPENWELT Sendung ist unterwegs", f"Sendungsnummer: {DN}", now - timedelta(days=1)))
+    imap.add(mail("x@example.com", "Hallo", "privat"))
+    e, calls = await setup(hass, imap)
+    assert e.data["password"] == "geheim" and e.data["server"] == "imap.gmail.com"
+    s = hass.states.get("sensor.paketmonitor_pakete"); assert s.state == "1"
+    assert s.attributes["pakete"][0]["title"] == "LAMPENWELT"
+    assert hass.states.get("sensor.paketmonitor_unterwegs").state == "1"
+    assert not calls, "erster Abruf darf nicht melden"
+    # private Mail nie ganz geladen, Postfach nur lesend geöffnet
+    assert [l for l in imap.log if "FETCH" in l] == ["UID FETCH 1,2 (UID BODY.PEEK[HEADER.FIELDS (FROM SUBJECT)])", "UID FETCH 1 (BODY.PEEK[]<0.500000>)"]
+    assert any(l.startswith("EXAMINE") for l in imap.log) and not any(l.startswith(("SELECT","UID STORE")) for l in imap.log)
+    imap.add(fwd(D, "Ihre LAMPENWELT Sendung kommt heute", f"Sendungsnummer {DN}\nzwischen 10:00 und 12:30 Uhr", now))
+    await refresh(hass, e)
+    assert len(calls) == 1; d = calls[0].data
+    assert d["title"] == "DHL: LAMPENWELT kommt heute" and "10:00–12:30" in d["message"] and d["data"]["tag"]
+    assert hass.states.get("sensor.paketmonitor_heute").state == "1"
+    await refresh(hass, e); assert len(calls) == 1
+    # Neustart: nichts doppelt
+    await hass.config_entries.async_reload(e.entry_id); await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(calls) == 1 and hass.states.get("sensor.paketmonitor_pakete").state == "1"
+    imap.add(fwd(D, "Ihre LAMPENWELT Sendung liegt am gewünschten Ablageort", f"Sendungsnummer {DN}", now + timedelta(minutes=1)))
+    await hass.services.async_call("button", "press", {"entity_id": "button.paketmonitor_abrufen"}, blocking=True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    if len(calls) < 2: await refresh(hass, e)
+    assert calls[-1].data["title"] == "DHL: LAMPENWELT zugestellt"
+    assert hass.states.get("sensor.paketmonitor_zugestellt").state == "1"
+    pid = hass.states.get("sensor.paketmonitor_pakete").attributes["pakete"][0]["id"]
+    await hass.services.async_call(DOM, "paket_entfernen", {"id": pid}, blocking=True); await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.states.get("sensor.paketmonitor_pakete").state == "0"
+
+async def test_amazon_sammelmail(hass, imap):
+    now = datetime.now(UTC)
+    for i, t in enumerate(("Teekanne", "Lampe", "Buch")):
+        imap.add(mail(A.format("versandbestaetigung"), f"Versendet: „{t}...“", f"Nr. 999-1111111-222222{i}", when=now - timedelta(hours=5)))
+    e, calls = await setup(hass, imap)
+    imap.add(mail(A.format("shipment-tracking"), "In Zustellung: „Teekanne...\" und 1 weitere Artikel", "999-1111111-2222220 999-1111111-2222221", when=now))
+    await refresh(hass, e)
+    st = {p["title"]: p["status"] for p in hass.states.get("sensor.paketmonitor_pakete").attributes["pakete"]}
+    assert st == {"Teekanne": "heute", "Lampe": "heute", "Buch": "unterwegs"}
+    assert len(calls) == 2
+
+async def test_fehler_und_server(hass, imap):
+    r = await start(hass, email="quatsch", password="x"); assert r["errors"] == {"email": "invalid_email"}
+    r = await start(hass, email="a@gmail.com", password="falsch"); assert r["errors"] == {"base": "invalid_auth"}
+    r = await start(hass, email="a@kaputt.example", password="geheim"); assert r["step_id"] == "server"
+    c = hass.config_entries.flow.async_configure
+    r = await c(r["flow_id"], {"server": "imap.kaputt.example", "port": 993, "folder": "INBOX"}); assert r["errors"] == {"base": "cannot_connect"}
+    r = await c(r["flow_id"], {"server": "mail.gut.example", "port": 993, "folder": "Fehlt"}); assert r["errors"] == {"base": "folder_not_found"}
+    r = await c(r["flow_id"], {"server": "mail.gut.example", "port": 993, "folder": "INBOX"}); assert r["step_id"] == "options"
+
+async def test_reauth_reconfigure_optionen(hass, imap):
+    e, _ = await setup(hass, imap)
+    imap.password = "neu"; await refresh(hass, e)
+    f = hass.config_entries.flow.async_progress(); assert f[0]["context"]["source"] == "reauth"
+    r = await hass.config_entries.flow.async_configure(f[0]["flow_id"], {"password": "neu"})
+    assert r["reason"] == "reauth_successful"; await hass.async_block_till_done(wait_background_tasks=True)
+    r = await hass.config_entries.flow.async_init(DOM, context={"source": "reconfigure", "entry_id": e.entry_id})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"server": "imap.gmail.com", "port": 993, "folder": "INBOX"})
+    assert r["reason"] == "reconfigure_successful" and e.data["password"] == "neu"; await hass.async_block_till_done(wait_background_tasks=True)
+    r = await hass.config_entries.options.async_init(e.entry_id)
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {**OPT, "interval": 5})
+    assert r["type"] is T.CREATE_ENTRY; await hass.async_block_till_done(wait_background_tasks=True)
+    assert e.runtime_data.update_interval == timedelta(minutes=5)
+    assert await hass.config_entries.async_remove(e.entry_id)
+
+async def test_veraltet(hass, imap):
+    imap.add(mail(D, "Ihre LAMPENWELT Sendung kommt heute", f"Sendungsnummer {DN}", when=datetime.now(UTC) - timedelta(days=1)))
+    imap.add(mail(D, "Ihre ALTBAU Sendung liegt am gewünschten Ablageort", "Sendungsnummer 00340999999999999992", when=datetime.now(UTC) - timedelta(days=5)))
+    await setup(hass, imap)
+    p = hass.states.get("sensor.paketmonitor_pakete").attributes["pakete"]
+    assert [(x["title"], x["status"]) for x in p] == [("LAMPENWELT", "unterwegs")]
+    a = hass.states.get("sensor.paketmonitor_archiv"); assert a.state == "1"
+    assert a.attributes["pakete"][0]["title"] == "ALTBAU" and a.attributes["pakete"][0]["place"] == "Wunschort"
+
+async def test_verlauf_ort_uhrzeit(hass, imap):
+    n = datetime.now(UTC); N = f"Sendungsnummer {DN}"
+    imap.add(mail(D, "Ihre LAMPENWELT Sendung ist unterwegs", N, when=n - timedelta(days=3)))
+    imap.add(mail(D, "Ihre LAMPENWELT Sendung kommt heute", N + "\nzwischen 10:00 und 12:30 Uhr", when=n - timedelta(hours=3)))
+    imap.add(mail(D, "Ihre LAMPENWELT Sendung wurde zugestellt", N + "\n\nIhr Paket wurde um 11:42 Uhr in der Garage abgelegt.", when=n - timedelta(hours=1)))
+    e, calls = await setup(hass, imap)
+    p = hass.states.get("sensor.paketmonitor_pakete").attributes["pakete"][0]
+    assert [x["status"] for x in p["history"]] == ["unterwegs", "heute", "zugestellt"]
+    assert (p["place"], p["delivered_time"]) == ("Garage", "11:42")
+
+async def test_storno_ins_archiv(hass, imap):
+    n = datetime.now(UTC)
+    imap.add(mail(A.format("versandbestaetigung"), "Versendet: „Hülle...“", "999-1111111-2222222", when=n - timedelta(hours=9)))
+    imap.add(mail(A.format("order-update"), "Artikel erfolgreich storniert: „Hülle...“", "", when=n))
+    await setup(hass, imap)
+    assert hass.states.get("sensor.paketmonitor_pakete").state == "0"
+    assert hass.states.get("sensor.paketmonitor_archiv").attributes["pakete"][0]["status"] == "storniert"
+
+async def test_update_von_1_0(hass, imap, hass_storage):
+    t = datetime.now(UTC).isoformat()
+    old = {"id": "dhl-1", "carrier": "dhl", "carrier_name": "DHL", "title": "Alt", "tracking": "1", "orders": [], "status": "unterwegs", "eta": None, "window": None, "url": None, "updated": t}
+    e = MockConfigEntry(domain=DOM, title="x", data={"email": "a@gmail.com", "password": "geheim", "server": "s", "port": 993, "folder": "INBOX"}, options={"notify": [], "retention": 2, "interval": 10})
+    e.add_to_hass(hass)
+    hass_storage[f"{DOM}.{e.entry_id}"] = {"version": 1, "minor_version": 1, "key": "x", "data": {"parcels": {"dhl-1": old}, "uidvalidity": "7", "last_uid": 0}}
+    assert await hass.config_entries.async_setup(e.entry_id); await hass.async_block_till_done(wait_background_tasks=True)
+    p = hass.states.get("sensor.paketmonitor_pakete").attributes["pakete"][0]
+    assert p["title"] == "Alt" and len(p["history"]) == 1
+    r = await hass.config_entries.options.async_init(e.entry_id); assert r["type"] is T.FORM
+
+async def test_karte_wird_ausgeliefert(hass, imap, hass_client):
+    await setup(hass, imap); c = await hass_client()
+    r = await c.get("/paketmonitor/paketmonitor-card.js"); assert r.status == 200 and "customElements" in await r.text()
+
+SH = "Lampenwelt.de Kundenservice <service@lampenwelt.example>"
+OPT2 = {**OPT, "carriers": ["dhl", "amazon", "shop"]}
+def state(hass, k="pakete"): return hass.states.get("sensor.paketmonitor_" + k)
+
+async def test_bestellung_wird_zum_paket(hass, imap, monkeypatch):
+    monkeypatch.setitem(OPT, "carriers", OPT2["carriers"]); n = datetime.now(UTC)
+    imap.add(fwd(SH, "Bestellbestätigung LW-123456", "Bestellnummer: LW-123456\nLieferzeit: 2-3 Werktage", n - timedelta(days=2)))
+    imap.add(mail(A.format("bestellbestaetigung"), "Bestellt: 2 „Teekanne...“", "999-1111111-2222222", when=n - timedelta(days=1)))
+    e, calls = await setup(hass, imap)
+    assert state(hass, "bestellt").state == "2" and state(hass, "unterwegs").state == "0"
+    imap.add(fwd(D, "Ihre Lampenwelt GmbH Sendung ist unterwegs", f"Sendungsnummer {DN}", n - timedelta(hours=2)))
+    imap.add(mail(A.format("versandbestaetigung"), "Versendet: 2 „Teekanne...“", "999-1111111-2222222", when=n - timedelta(hours=1)))
+    await refresh(hass, e); p = {x["carrier"]: x for x in state(hass).attributes["pakete"]}
+    assert set(p) == {"dhl", "amazon"} and all([h["status"] for h in x["history"]] == ["bestellt", "unterwegs"] for x in p.values())
+    assert p["dhl"]["orders"] == ["LW-123456"] and p["dhl"]["eta_end"]
+    imap.add(fwd(SH, "Ihre Bestellung LW-123456 wurde versandt", "Bestellnummer: LW-123456", n)); await refresh(hass, e)
+    assert state(hass).state == "2" and not calls
+
+async def test_update_von_1_1_liest_bestellungen_nach(hass, imap, hass_storage):
+    n = datetime.now(UTC); calls = async_mock_service(hass, "notify", "mobile_app_test")
+    imap.add(mail(A.format("bestellbestaetigung"), "Bestellt: „Buch...“", "999-1111111-2222223\nZustellung morgen", when=n - timedelta(days=3)))
+    imap.add(mail(A.format("versandbestaetigung"), "Versendet: „Buch...“", "999-1111111-2222223", when=n - timedelta(days=2)))
+    imap.add(mail(A.format("bestellbestaetigung"), "Bestellt: „Lampe...“", "999-1111111-2222224", when=n - timedelta(days=1)))
+    old = {"id": "amazon-buch-1", "carrier": "amazon", "carrier_name": "Amazon", "title": "Buch", "tracking": None, "orders": ["999-1111111-2222223"], "status": "zugestellt", "eta": None, "window": None, "place": None, "delivered_time": None, "url": None, "updated": n.isoformat(), "history": [{"time": (n - timedelta(days=2)).isoformat(), "status": "unterwegs", "text": "x"}, {"time": n.isoformat(), "status": "zugestellt", "text": "y"}]}
+    e = MockConfigEntry(domain=DOM, title="x", minor_version=1, data={"email": "a@gmail.com", "password": "geheim", "server": "s", "port": 993, "folder": "INBOX"}, options={**OPT, "events": ["bestellt", "unterwegs"], "carriers": ["dhl", "amazon"]})
+    e.add_to_hass(hass)
+    hass_storage[f"{DOM}.{e.entry_id}"] = {"version": 1, "minor_version": 1, "key": "x", "data": {"parcels": {"amazon-buch-1": old}, "archive": {}, "uidvalidity": "7", "last_uid": 3}}
+    assert await hass.config_entries.async_setup(e.entry_id); await hass.async_block_till_done(wait_background_tasks=True)
+    assert "shop" in e.options["carriers"] and not calls
+    p = {x["title"]: x for x in state(hass).attributes["pakete"]}
+    assert set(p) == {"Buch", "Lampe"} and p["Buch"]["status"] == "zugestellt" and p["Buch"]["history"][0]["status"] == "bestellt"
+    await refresh(hass, e); assert state(hass).state == "2" and not calls
+
+async def test_start_wartet_nicht_auf_postfach(hass, imap):
+    import time
+    n = datetime.now(UTC); imap.add(fwd(D, "Ihre Lampenwelt Sendung ist unterwegs", f"Sendungsnummer {DN}", n))
+    e, calls = await setup(hass, imap); checked = state(hass, "letzter_abruf").state
+    imap.delay = 1.5; imap.add(fwd(D, "Ihre Lampenwelt Sendung kommt heute", f"Sendungsnummer {DN}", n + timedelta(minutes=1)))
+    a = time.monotonic(); assert await hass.config_entries.async_reload(e.entry_id); assert time.monotonic() - a < 1
+    assert e.state is config_entries.ConfigEntryState.LOADED and state(hass).state == "1" and state(hass, "letzter_abruf").state == checked
+    assert state(hass).attributes["pakete"][0]["status"] == "unterwegs"
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert state(hass).attributes["pakete"][0]["status"] == "heute" and len(calls) == 1
+
+@pytest.mark.parametrize("uid_last", [False, True])
+async def test_grosses_postfach_in_etappen(hass, imap, monkeypatch, uid_last):
+    monkeypatch.setattr("custom_components.paketmonitor.mailbox.TIME_BUDGET", 0.05); imap.uid_last = uid_last
+    n = datetime.now(UTC)
+    for i in range(250): imap.add(mail("x@example.com", f"Hallo {i}", "privat"))
+    for i in range(6): imap.add(fwd(D, f"Ihre Laden{i} Sendung ist unterwegs", f"Sendungsnummer 0034099999999999990{i}", n - timedelta(hours=9 - i)))
+    imap.delay = 0.03; e, calls = await setup(hass, imap)
+    assert state(hass).state == "6" and not calls
+    assert sum("EXAMINE" in l for l in imap.log) > 2 and sum("HEADER" in l for l in imap.log) < 15
+    imap.add(fwd(D, "Ihre Laden0 Sendung kommt heute", "Sendungsnummer 00340999999999999900", n)); await refresh(hass, e); assert len(calls) == 1

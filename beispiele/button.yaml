@@ -1,0 +1,79 @@
+type: custom:button-card
+entity: sensor.paketmonitor_pakete
+name: Paket Monitor
+size: 30px
+show_name: true
+show_icon: true
+show_state: true
+color_type: icon
+tap_action:
+  action: navigate
+  navigation_path: /dashboard-pakete/pakete  # ANPASSEN: Adresse deines Paket-Dashboards
+variables:
+  # Wichtigster Status zuerst, steuert Farbe, Symbol und Text
+  art: |
+    [[[
+      if (!entity || ['unavailable', 'unknown'].includes(entity.state)) return 'fehler';
+      const p = entity.attributes.pakete || [];
+      return ['problem', 'abholbereit', 'heute', 'unterwegs', 'bestellt']
+        .find((s) => p.some((x) => x.status === s)) || 'leer';
+    ]]]
+  color: |
+    [[[
+      const map = {
+        problem: '#F44336',
+        abholbereit: '#FFEB3B',
+        heute: '#4CAF50',
+        unterwegs: '#2196F3',
+        bestellt: '#B388FF'
+      };
+      return map[variables.art] || '#9E9E9E';
+    ]]]
+icon: |
+  [[[
+    const map = {
+      problem: 'mdi:package-variant-closed-remove',
+      abholbereit: 'mdi:store',
+      heute: 'mdi:truck-delivery',
+      unterwegs: 'mdi:truck-fast',
+      bestellt: 'mdi:cart-check',
+      fehler: 'mdi:email-alert'
+    };
+    return map[variables.art] || 'mdi:package-variant-closed';
+  ]]]
+color: '[[[ return variables.color ]]]'
+state_display: |
+  [[[
+    if (variables.art === 'fehler') return 'Postfach nicht erreichbar';
+    if (variables.art === 'leer') return 'Nichts unterwegs';
+    const p = entity.attributes.pakete || [];
+    const alle = (s) => p.filter((x) => x.status === s);
+    // Titel stammen aus Mails: kürzen und maskieren
+    const kurz = (t) => (t.length > 20 ? t.slice(0, 19) + '…' : t)
+      .replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+    const text = { problem: 'Problem', abholbereit: 'Abholbereit', heute: 'Heute' };
+    const treffer = alle(variables.art);
+    if (variables.art === 'bestellt') return treffer.length + ' bestellt';
+    if (variables.art === 'unterwegs') {
+      const b = alle('bestellt').length;
+      return treffer.length + ' unterwegs' + (b ? ' | ' + b + ' bestellt' : '');
+    }
+    let info = text[variables.art] + ': ' +
+      (treffer.length === 1 ? kurz(treffer[0].title) : treffer.length + ' Pakete');
+    if (variables.art === 'heute' && treffer.length === 1 && treffer[0].window) {
+      info += ', ' + treffer[0].window + ' Uhr';
+    }
+    const rest = p.filter((x) => x.status !== 'zugestellt').length - treffer.length;
+    return rest > 0 ? info + ' | +' + rest : info;
+  ]]]
+styles:
+  icon:
+    - color: '[[[ return variables.color ]]]'
+  name:
+    - font-size: 16px
+    - margin-top: 6px
+  state:
+    - font-size: 13px
+    - opacity: 0.75
+    - margin-top: 2px
+    - color: '[[[ return variables.color ]]]'

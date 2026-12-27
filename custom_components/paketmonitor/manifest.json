@@ -1,0 +1,21 @@
+{
+  "domain": "paketmonitor",
+  "name": "Paketmonitor",
+  "codeowners": [
+    "@Shade-great"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http"
+  ],
+  "documentation": "https://github.com/Shade-great/ha-paketmonitor",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/Shade-great/ha-paketmonitor/issues",
+  "loggers": [
+    "custom_components.paketmonitor"
+  ],
+  "requirements": [],
+  "version": "1.2.1"
+}

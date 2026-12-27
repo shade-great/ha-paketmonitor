@@ -1,0 +1,150 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect mailbox",
+        "description": "Which mailbox should be searched for shipping mails? It is only read, nothing is changed or deleted.",
+        "data": {
+          "email": "Email address",
+          "password": "App password"
+        },
+        "data_description": {
+          "email": "For example the Gmail address your shipping mails are forwarded to.",
+          "password": "Gmail always needs an app password. Other providers need one if two-factor sign-in is active."
+        }
+      },
+      "server": {
+        "title": "Mail server",
+        "description": "This provider is not known. Please check the IMAP details.",
+        "data": {
+          "server": "IMAP server",
+          "port": "Port (SSL)",
+          "folder": "Folder"
+        }
+      },
+      "options": {
+        "title": "Notifications and behaviour",
+        "description": "You can change all of this later.",
+        "data": {
+          "notify": "Send notifications to",
+          "events": "Notify when a parcel",
+          "carriers": "Carriers and shops",
+          "interval": "Check mailbox every … minutes",
+          "lookback": "Look back on first start (days)",
+          "archive_after": "Move delivered parcels to archive after (days)",
+          "archive_days": "Keep in archive (days)"
+        },
+        "data_description": {
+          "notify": "Leave empty for no notifications.",
+          "lookback": "No notifications are sent for the first import."
+        }
+      },
+      "reauth_confirm": {
+        "title": "New password needed",
+        "description": "The mailbox {email} rejected the sign-in.",
+        "data": {
+          "password": "App password"
+        }
+      },
+      "reconfigure": {
+        "title": "Adjust mailbox",
+        "description": "Leave the password empty to keep it.",
+        "data": {
+          "server": "IMAP server",
+          "port": "Port (SSL)",
+          "folder": "Folder",
+          "password": "App password"
+        }
+      }
+    },
+    "error": {
+      "invalid_email": "This is not a valid email address.",
+      "invalid_auth": "Sign-in rejected. Check address and app password.",
+      "cannot_connect": "The mail server cannot be reached.",
+      "folder_not_found": "This folder does not exist."
+    },
+    "abort": {
+      "already_configured": "This mailbox is already set up.",
+      "reauth_successful": "The new password was saved.",
+      "reconfigure_successful": "The changes were saved."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Notifications and behaviour",
+        "description": "You can change all of this later.",
+        "data": {
+          "notify": "Send notifications to",
+          "events": "Notify when a parcel",
+          "carriers": "Carriers and shops",
+          "interval": "Check mailbox every … minutes",
+          "lookback": "Look back on first start (days)",
+          "archive_after": "Move delivered parcels to archive after (days)",
+          "archive_days": "Keep in archive (days)"
+        },
+        "data_description": {
+          "notify": "Leave empty for no notifications.",
+          "lookback": "No notifications are sent for the first import."
+        }
+      }
+    }
+  },
+  "selector": {
+    "events": {
+      "options": {
+        "bestellt": "was ordered",
+        "unterwegs": "is on its way",
+        "heute": "arrives today",
+        "abholbereit": "is ready for pickup",
+        "problem": "has a delivery problem",
+        "zugestellt": "was delivered"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "pakete": {
+        "name": "Parcels"
+      },
+      "unterwegs": {
+        "name": "On the way"
+      },
+      "heute": {
+        "name": "Arriving today"
+      },
+      "handeln": {
+        "name": "Pickup or problem"
+      },
+      "zugestellt": {
+        "name": "Delivered"
+      },
+      "letzter_abruf": {
+        "name": "Last check"
+      },
+      "archiv": {
+        "name": "Archive"
+      },
+      "bestellt": {
+        "name": "Ordered"
+      }
+    },
+    "button": {
+      "abrufen": {
+        "name": "Check now"
+      }
+    }
+  },
+  "services": {
+    "paket_entfernen": {
+      "name": "Remove parcel",
+      "description": "Removes a parcel from the overview.",
+      "fields": {
+        "id": {
+          "name": "ID",
+          "description": "ID from the sensor attribute “pakete”."
+        }
+      }
+    }
+  }
+}

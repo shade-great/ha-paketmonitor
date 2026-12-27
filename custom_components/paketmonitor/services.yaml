@@ -1,0 +1,7 @@
+paket_entfernen:
+  fields:
+    id:
+      required: true
+      example: "dhl-00340123456789012345"
+      selector:
+        text:

@@ -1,0 +1,11 @@
+# Paketmonitor – Dashboard
+# Neues Dashboard anlegen, Raw-Konfigurationseditor öffnen, Inhalt ersetzen.
+# Die Karte wird von der Integration mitgeliefert, eine Ressource ist nicht nötig.
+title: Pakete
+views:
+  - title: Pakete
+    path: pakete
+    icon: mdi:package-variant-closed
+    type: panel
+    cards:
+      - type: custom:paketmonitor-card
