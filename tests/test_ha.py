@@ -261,3 +261,51 @@ async def test_liefertag_ohne_neue_mail(hass, imap, freezer):
     at("2026-12-29T00:05:00"); await refresh(hass, e); assert st()["Controller"] == ("unterwegs", "2026-12-28") and len(calls) == 1
     assert g("sensor.paketmonitor_naechste_lieferung").attributes["title"] == "Buch"
     at("2026-12-30T09:00:00"); await refresh(hass, e); assert st()["Controller"][0] == "unterwegs" and "announce" not in g("sensor.paketmonitor_pakete").attributes["pakete"][0]
+
+@pytest.mark.freeze_time("2026-12-28 09:05:00+00:00")
+@pytest.mark.parametrize("parser", [1, 2])
+async def test_update_ergaenzt_alte_pakete(hass, imap, hass_storage, parser):
+    await hass.config.async_set_time_zone("Europe/Berlin"); calls = async_mock_service(hass, "notify", "mobile_app_test")
+    T = lambda s: datetime.fromisoformat(s + "+01:00")
+    fw = lambda t, n, day, sent, d: mail("Max <max@example.com>", f"FW: Versendet: „{t}...“", f"From: Amazon.de <versandbestaetigung@amazon.de>\nSent: {sent}\nTo: max@example.com\nSubject: Versendet: „{t}...“\n\nAnkunft {day}\n\nBestellnr. 999-1111111-222222{n}", when=T(d))
+    imap.add(fw("Seife", 1, "Montag", "Wednesday, December 23, 2026 12:23:42 AM", "2026-12-26T21:30:00"))
+    imap.add(fw("Geloescht", 2, "Montag", "Wednesday, December 23, 2026 12:23:42 AM", "2026-12-26T21:31:00"))
+    imap.add(mail(A.format("versandbestaetigung"), "Versendet: „Neu...“", "Ankunft Mittwoch\n999-1111111-2222223", when=T("2026-12-28T10:00:00")))
+    x = T("2026-12-26T21:30:00").isoformat()
+    old = {"id": "amazon-seife-1", "carrier": "amazon", "carrier_name": "Amazon", "title": "Seife", "tracking": None, "orders": ["999-1111111-2222221"], "status": "unterwegs", "eta": None, "window": None, "place": None, "delivered_time": None, "url": None, "updated": x, "history": [{"time": x, "status": "unterwegs", "text": "Versendet: „Seife...“"}]}
+    e = MockConfigEntry(domain=DOM, title="x", minor_version=2, data={"email": "a@gmail.com", "password": "geheim", "server": "s", "port": 993, "folder": "INBOX"}, options={**OPT, "events": ["unterwegs", "heute"]})
+    e.add_to_hass(hass)
+    hass_storage[f"{DOM}.{e.entry_id}"] = {"version": 1, "minor_version": 1, "key": "x", "data": {"parcels": {"amazon-seife-1": old}, "archive": {}, "uidvalidity": "7", "last_uid": 2, "parser": parser}}
+    assert await hass.config_entries.async_setup(e.entry_id); await hass.async_block_till_done(wait_background_tasks=True)
+    p = {q["title"]: q for q in state(hass).attributes["pakete"]}; s = p["Seife"]
+    assert set(p) == {"Seife", "Neu"}, "gelöschte Pakete kommen nicht zurück, neue Mails gehen nicht verloren"
+    assert (s["status"], s["eta"], len(s["history"]), s["history"][0]["time"][:16]) == ("heute", "2026-12-28", 1, "2026-12-23T00:23")
+    assert sorted(c.data["title"] for c in calls) == ["Amazon: Neu unterwegs", "Amazon: Seife kommt heute"]
+    await refresh(hass, e); assert len(calls) == 2 and state(hass).state == "2"
+
+def iphone(t, n, day, status="Bestellt", sent="22. Dezember 2026 um 17:44:42 MEZ"):
+    return mail("Max <max@example.com>", f"Fwd: {status}: 2 „{t}...“", f"Max\n\nAnfang der weitergeleiteten Nachricht:\n\nVon: \"Amazon.de\" <bestellbestaetigung@amazon.de>\nDatum: {sent}\nAn: max@example.com\nBetreff: {status}: 2 „{t}...“\n\nMeine Bestellungen\n\nVielen Dank für deine Bestellung!\n\nBestellt\n\nVersendet\n\nIn Zustellung\n\nZugestellt\n\nAnkunft {day}\n\nMax – Musterstadt\nBestellnr. 999-1111111-222222{n}\n\nBestellung ansehen oder ändern", when=datetime.fromisoformat("2026-12-27T23:50:00+01:00"))
+
+@pytest.mark.freeze_time("2026-12-27 23:00:00+00:00")
+async def test_bestellmail_nach_versandmail(hass, imap):
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    imap.add(mail(A.format("versandbestaetigung"), "Versendet: 2 „Seife Lavendel...“", "Bestellnr. 999-1111111-2222221", when=datetime.fromisoformat("2026-12-23T00:23:00+01:00")))
+    e, calls = await setup(hass, imap); assert state(hass).attributes["pakete"][0]["eta"] is None
+    imap.add(iphone("Seife Lavendel", 1, "Mittwoch")); imap.add(iphone("Buch", 2, "Dienstag")); await refresh(hass, e)
+    p = {q["title"]: q for q in state(hass).attributes["pakete"]}; assert set(p) == {"Seife Lavendel", "Buch"}
+    s = p["Seife Lavendel"]; assert (s["status"], s["eta"]) == ("unterwegs", "2026-12-23") and [(h["status"], h["time"][:16]) for h in s["history"]] == [("bestellt", "2026-12-22T17:44"), ("unterwegs", "2026-12-23T00:23")]
+    b = p["Buch"]; assert (b["status"], b["eta"], b["updated"][:16]) == ("bestellt", "2026-12-29", "2026-12-22T17:44")
+
+@pytest.mark.freeze_time("2026-12-28 09:10:00+00:00")
+async def test_update_mit_versand_und_bestellmail(hass, imap, hass_storage):
+    await hass.config.async_set_time_zone("Europe/Berlin"); calls = async_mock_service(hass, "notify", "mobile_app_test")
+    x, o = "2026-12-26T21:30:00+01:00", "2026-12-22T17:44:00+01:00"
+    imap.add(mail("Max <max@example.com>", "FW: Versendet: 2 „Seife...“", "From: Amazon.de <versandbestaetigung@amazon.de>\nSent: Wednesday, December 23, 2026 12:23:42 AM\nTo: max@example.com\nSubject: Versendet: 2 „Seife...“\n\nAnkunft Montag\nBestellnr. 999-1111111-2222221", when=datetime.fromisoformat(x)))
+    imap.add(iphone("Seife", 1, "Dienstag"))
+    old = {"id": "amazon-seife-1", "carrier": "amazon", "carrier_name": "Amazon", "title": "Seife", "tracking": None, "orders": ["999-1111111-2222221"], "status": "unterwegs", "eta": None, "eta_end": None, "window": None, "place": None, "delivered_time": None, "url": None, "updated": x, "history": [{"time": o, "status": "bestellt", "text": "Bestellt: 2 „Seife...“"}, {"time": x, "status": "unterwegs", "text": "Versendet: 2 „Seife...“"}]}
+    e = MockConfigEntry(domain=DOM, title="x", minor_version=2, data={"email": "a@gmail.com", "password": "geheim", "server": "s", "port": 993, "folder": "INBOX"}, options=OPT); e.add_to_hass(hass)
+    hass_storage[f"{DOM}.{e.entry_id}"] = {"version": 1, "minor_version": 1, "key": "x", "data": {"parcels": {"amazon-seife-1": old}, "archive": {}, "uidvalidity": "7", "last_uid": 2, "parser": 2, "quiet": False, "reread": False}}
+    assert await hass.config_entries.async_setup(e.entry_id); await hass.async_block_till_done(wait_background_tasks=True)
+    (s,) = state(hass).attributes["pakete"]
+    assert (s["status"], s["eta"]) == ("heute", "2026-12-28") and [h["time"][:10] for h in s["history"]] == ["2026-12-22", "2026-12-23"]
+    assert [c.data["title"] for c in calls] == ["Amazon: Seife kommt heute"]

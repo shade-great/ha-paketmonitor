@@ -77,7 +77,9 @@ class PaketmonitorCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
         self._list = ParcelList()
         self._uidvalidity: str | None = None
         self._last_uid = 0
-        self._reread = False  # nach einem Update Bestellungen nachlesen
+        self._reread_until = 0  # nach einem Update: bis zu dieser UID nachlesen
+        self._add_orders = False  # Bestellungen kannte Version 1.1 noch nicht
+        self._repaired: dict[str, datetime] = {}
         self._quiet = True  # erstes Einlesen ohne Meldungen
         self._lock = asyncio.Lock()
         self.last_check: datetime | None = None
@@ -90,11 +92,13 @@ class PaketmonitorCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
             self._uidvalidity = saved["uidvalidity"]
             self._last_uid = saved["last_uid"]
             self._quiet = saved.get("quiet", False)
-            self._reread = saved.get("reread", False)
+            self._reread_until = saved.get("reread_until", 0)
+            self._add_orders = saved.get("add_orders", False)
             if last_check := saved.get("last_check"):
                 self.last_check = datetime.fromisoformat(last_check)
             if saved.get("parser", 1) < PARSER_VERSION:
-                self._reread = self._quiet = True
+                self._reread_until = self._last_uid
+                self._add_orders = saved.get("parser", 1) < 2 or saved.get("reread", False)
                 self._last_uid = 0
         self.data = self._snapshot()
 
@@ -147,7 +151,8 @@ class PaketmonitorCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
         carriers = self.options.get(CONF_CARRIERS, list(CARRIERS))
         changed: dict[str, dict[str, Any]] = {}
         before = {key: p["status"] for key, p in self._list.parcels.items()}
-        for when, raw in result.mails:
+        same_mailbox = result.uidvalidity == self._uidvalidity
+        for when, raw, uid in result.mails:
             try:
                 mail = await self.hass.async_add_executor_job(
                     parse_mail, raw, dt_util.as_local(when)
@@ -155,11 +160,17 @@ class PaketmonitorCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
             except Exception:  # noqa: BLE001 - eine defekte Mail darf nichts blockieren
                 _LOGGER.warning("Eine Mail konnte nicht ausgewertet werden", exc_info=True)
                 continue
-            if self._reread and mail and not (
-                mail.status == STATUS_ORDERED or mail.carrier == "shop"
-            ):
-                continue  # Paketmails sind bereits verarbeitet
-            if mail and mail.carrier in carriers:
+            if mail is None or mail.carrier not in carriers:
+                continue
+            if same_mailbox and uid <= self._reread_until:
+                # Schon verarbeitet: nur ergänzen, was inzwischen besser erkannt wird
+                if self._add_orders and (
+                    mail.status == STATUS_ORDERED or mail.carrier == "shop"
+                ):
+                    self._list.apply(mail)
+                else:
+                    self._list.repair(mail, self._repaired)
+            else:
                 for parcel in self._list.apply(mail):
                     changed[parcel["id"]] = parcel  # nur der letzte Stand zählt
 
@@ -191,7 +202,9 @@ class PaketmonitorCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
         quiet = self._quiet
         if not result.more:
             self.last_check = now
-            self._quiet = self._reread = False
+            self._quiet = self._add_orders = False
+            self._reread_until = 0
+            self._repaired.clear()
         await self._async_save()
         if not quiet:  # beim ersten Einlesen keine Flut an alten Meldungen
             for parcel in changed.values():
@@ -208,7 +221,8 @@ class PaketmonitorCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
                 "last_uid": self._last_uid,
                 "parser": PARSER_VERSION,
                 "quiet": self._quiet,
-                "reread": self._reread,
+                "reread_until": self._reread_until,
+                "add_orders": self._add_orders,
                 "last_check": self.last_check.isoformat() if self.last_check else None,
             }
         )

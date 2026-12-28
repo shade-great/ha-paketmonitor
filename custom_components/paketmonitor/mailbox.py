@@ -36,7 +36,7 @@ class FolderNotFound(Exception):
 class FetchResult:
     """Neue Mails samt Lesezeichen für den nächsten Abruf."""
 
-    mails: list[tuple[datetime, bytes]]
+    mails: list[tuple[datetime, bytes, int]]  # Eingang, Mail, UID
     uidvalidity: str
     last_uid: int
     more: bool = False  # Zeitbudget erreicht, es gibt noch weitere Mails
@@ -164,7 +164,7 @@ def fetch_new(
         # „n:*“ liefert immer mindestens die letzte Mail, daher filtern
         uids = sorted(u for u in map(int, (data[0] or b"").split()) if u > last_uid)
 
-        mails: list[tuple[datetime, bytes]] = []
+        mails: list[tuple[datetime, bytes, int]] = []
         deadline = time.monotonic() + TIME_BUDGET
         done = last_uid
         checked = 0
@@ -187,7 +187,7 @@ def fetch_new(
                         "FETCH", str(uid), f"(BODY.PEEK[]<0.{MAX_BYTES}>)"
                     )
                     if raw := _payload(full):
-                        mails.append((_received(raw), raw))
+                        mails.append((_received(raw), raw, uid))
                 done = uid
                 checked += 1
             else:

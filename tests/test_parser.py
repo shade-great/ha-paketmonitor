@@ -67,3 +67,13 @@ def test_bestellungen(make):
         assert (r.carrier, r.status, r.title, r.orders, r.eta) == ("shop", "bestellt", "Lampenwelt", ["LW-123456"], "2026-05-06"), sub
     r = parse_mail(make("Teeladen <info@teeladen.example>", "Ihre Bestellung 4711123 wurde versandt", ""), W)
     assert (r.carrier, r.status, r.title) == ("shop", "unterwegs", "Teeladen")
+
+GER = {"f": "Von", "s": "Gesendet", "t": "An", "u": "Betreff"}
+@pytest.mark.parametrize("sent", ["Wednesday, 23 December 2026 00:23:42", "Wednesday, December 23, 2026 12:23:42 AM", "Wed, 23 Dec 2026 00:23:42 +0100", "23.12.2026 00:23", "Mittwoch, 23. Dez. 2026 00:23", "Mittwoch, 23. Dezember 2026 00:23", "2026-12-23 00:23", "23. Dezember 2026 um 00:23:42 MEZ"])
+@pytest.mark.parametrize("br", [" ", "\n"])
+def test_weitergeleitet_ankunft_wochentag(sent, br):
+    from datetime import timedelta, timezone
+    z = timezone(timedelta(hours=1)); w = datetime(2026, 12, 26, 21, 30, tzinfo=z)
+    body = f"From: Amazon.de <versandbestaetigung@amazon.de>\nSent:{br}{sent}\nTo: max@example.com\nSubject: Versendet: 2 „Seife Lavendel...“\n\nMeine Bestellungen\n\nDein Paket wurde versendet!\n\nBestellt\n\nVersendet\n\nIn Zustellung\n\nZugestellt\n\nAnkunft Montag\n\nMax – Musterstadt\n\nBestellnr. 999-1111111-2222222\n\nLieferung verfolgen"
+    r = parse_mail(mail("Max <max@example.com>", "FW: Versendet: 2 „Seife Lavendel...“", body), w)
+    assert (r.status, r.title, r.eta, r.when) == ("unterwegs", "Seife Lavendel", "2026-12-28", datetime(2026, 12, 23, 0, 23, tzinfo=z))

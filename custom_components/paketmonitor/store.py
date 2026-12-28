@@ -176,6 +176,41 @@ class ParcelList:
         history.sort(key=lambda e: _time(e["time"]))
         del history[: max(0, len(history) - MAX_HISTORY)]
 
+    def repair(self, mail: ShippingMail, repaired: dict[str, datetime]) -> None:
+        """Ergänzt offene Pakete aus einer Mail, die früher schlechter gelesen wurde.
+
+        Legt nichts an und ändert keinen Status. Gelöschte Pakete bleiben gelöscht.
+        """
+        for key, parcel in self.parcels.items():
+            if parcel["carrier"] != mail.carrier or parcel["status"] in CLOSED:
+                continue
+            if mail.orders and parcel["orders"] and not set(mail.orders) & set(parcel["orders"]):
+                continue
+            entry = next(
+                (
+                    e
+                    for e in parcel["history"]
+                    if e["status"] == mail.status and e["text"] == mail.text
+                ),
+                None,
+            )
+            if entry is None:
+                continue
+            if _time(entry["time"]) - mail.when > timedelta(hours=12):
+                # Versanddatum statt Datum der Weiterleitung
+                if parcel["updated"] == entry["time"]:
+                    parcel["updated"] = mail.when.isoformat()
+                entry["time"] = mail.when.isoformat()
+                parcel["history"].sort(key=lambda e: _time(e["time"]))
+            if (
+                mail.eta
+                and parcel["status"] in (STATUS_ORDERED, STATUS_TRANSIT)
+                # Bei mehreren Mails zählt die Angabe der jüngsten
+                and (parcel["eta"] is None if key not in repaired else mail.when > repaired[key])
+            ):
+                parcel["eta"], parcel["eta_end"] = mail.eta, mail.eta_end
+                repaired[key] = mail.when
+
     def apply(self, mail: ShippingMail) -> list[Parcel]:
         """Übernimmt eine Mail und liefert Pakete mit geändertem Status."""
         keys = self._find(mail)
@@ -211,7 +246,10 @@ class ParcelList:
             if mail.carrier == "shop" and parcel["carrier"] != "shop":
                 continue  # der Paketdienst weiß es genauer
             if mail.status == STATUS_ORDERED and parcel["status"] not in (None, STATUS_ORDERED):
+                # Nachgereichte Bestellmail: nur ergänzen, was noch fehlt
                 parcel["orders"] = parcel["orders"] or mail.orders
+                if parcel["status"] == STATUS_TRANSIT and not parcel["eta"]:
+                    parcel["eta"], parcel["eta_end"] = mail.eta, mail.eta_end
                 continue
             if parcel["status"] is not None and (
                 parcel["status"] in CLOSED or mail.when < _time(parcel["updated"])

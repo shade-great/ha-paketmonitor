@@ -192,26 +192,6 @@ SHOP = {
     "amazon": [],
 }
 
-MONTHS = {
-    m: i
-    for i, m in enumerate(
-        (
-            "januar februar märz april mai juni juli august september oktober "
-            "november dezember"
-        ).split(),
-        1,
-    )
-}
-MONTHS_EN = {
-    m: i
-    for i, m in enumerate(
-        (
-            "january february march april may june july august september october "
-            "november december"
-        ).split(),
-        1,
-    )
-}
 MONTH_NAMES = r"jan|feb|m(?:ä|ae)r|apr|mai|jun|jul|aug|sep|okt|nov|dez"
 MONTH_NO = {
     n: i
@@ -276,10 +256,17 @@ PLACE_WORDS: list[tuple[re.Pattern[str], str]] = [
 ]
 DELIVERED_AT = re.compile(r"\bum (\d{1,2}[:.]\d\d)\s*uhr", re.I)
 FORWARD_DATE = re.compile(
-    r"^[ \t>*]*(?:gesendet|sent|datum|date)\s*:[^\n]*?(\d{1,2})\.?\s+([a-zä]+)\s+(\d{4})"
-    r"\D{1,12}(\d{1,2}):(\d\d)",
-    re.I | re.M,
+    r"^[ \t>*]*(?:gesendet|sent|datum|date)[ \t*]*:[ \t*]*\n{0,2}([^\n]+)", re.I | re.M
 )
+# Schreibweisen je nach Mailprogramm: 23. Dezember 2026, December 23, 2026, 23.12.2026, 2026-12-23
+DATE_FORMS = (
+    re.compile(r"\b(?P<d>\d{1,2})\.?\s+(?P<m>[a-zä]{3,9})\.?,?\s+(?P<y>\d{4})", re.I),
+    re.compile(r"\b(?P<m>[a-zä]{3,9})\.?\s+(?P<d>\d{1,2}),?\s+(?P<y>\d{4})", re.I),
+    re.compile(r"\b(?P<d>\d{1,2})\.(?P<m>\d{1,2})\.(?P<y>\d{4})"),
+    re.compile(r"\b(?P<y>\d{4})-(?P<m>\d\d)-(?P<d>\d\d)"),
+)
+CLOCK = re.compile(r"\b(\d{1,2}):(\d\d)(?::\d\d)?\s*([ap]m\b)?", re.I)
+MONTHS = MONTH_NO | {"mar": 3, "may": 5, "oct": 10, "dec": 12}
 
 
 @dataclass
@@ -525,18 +512,24 @@ def _original_date(text: str, when: datetime) -> datetime:
 
     Kleine Abweichungen bleiben unbeachtet, da die Zeitzone im Kopf fehlt.
     """
-    if match := FORWARD_DATE.search(text[:3000]):
-        day, name, year, hour, minute = match.groups()
-        month = MONTHS.get(name.lower()) or MONTHS_EN.get(name.lower())
-        if month:
-            try:
-                sent = datetime(
-                    int(year), month, int(day), int(hour), int(minute), tzinfo=when.tzinfo
-                )
-            except ValueError:
-                return when
-            if sent < when - timedelta(hours=12):
-                return sent
+    head = FORWARD_DATE.search(text[:3000])
+    if not head or not (clock := CLOCK.search(head.group(1))):
+        return when
+    hour, minute = int(clock.group(1)), int(clock.group(2))
+    if half := (clock.group(3) or "").lower():
+        hour = hour % 12 + (12 if half == "pm" else 0)
+    for form in DATE_FORMS:
+        if not (match := form.search(head.group(1))):
+            continue
+        name = match["m"].lower()
+        month = int(name) if name.isdigit() else MONTHS.get(name.replace("ae", "ä")[:3])
+        try:
+            sent = datetime(
+                int(match["y"]), month or 0, int(match["d"]), hour, minute, tzinfo=when.tzinfo
+            )
+        except ValueError:
+            continue
+        return sent if sent < when - timedelta(hours=12) else when
     return when
 
 
