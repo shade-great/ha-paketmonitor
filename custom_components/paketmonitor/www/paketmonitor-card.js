@@ -45,7 +45,7 @@ function cam(x,{yaw,pitch,S,cx,cy,D=90}){const c=Math.cos(yaw),s=Math.sin(yaw),c
   const L={M,line:(p,...a)=>G.line(p.map(M),...a),glow:(p,...a)=>G.glow(p.map(M),...a),face:(p,...a)=>G.face(p.map(M),...a),
   box(a,b,z,w,d,h,...st){const v=[[a,b],[a+w,b],[a+w,b+d],[a,b+d]];L.face(v.map(q=>[...q,z]),...st);for(let i=0;i<4;i++){const m=v[i],n=v[(i+1)%4];L.face([[...m,z],[...n,z],[...n,z+h],[...m,z+h]],...st)}L.face(v.map(q=>[...q,z+h]),...st)},
   ext(pr,y0,y1,...st){for(const y of[y0,y1])L.face(pr.map(q=>[q[0],y,q[1]]),...st);pr.forEach((m,i)=>{const n=pr[(i+1)%pr.length];L.face([[m[0],y0,m[1]],[n[0],y0,n[1]],[n[0],y1,n[1]],[m[0],y1,m[1]]],...st)})},
-  wheel(a,y,r,rot,rgb){const p=[];for(let i=0;i<=18;i++)p.push([a+Math.cos(i/18*TAU)*r,y,r+Math.sin(i/18*TAU)*r]);L.face(p,rgb,.18,.95,1.2);for(let i=0;i<2;i++){const c=Math.cos(rot+i*Math.PI/2)*r,d=Math.sin(rot+i*Math.PI/2)*r;L.line([[a-c,y,r-d],[a+c,y,r+d]],rgb,.6,1)}}};return L}};return G}
+  wheel(a,y,r,weg,rgb){const rot=-weg;const p=[];for(let i=0;i<=18;i++)p.push([a+Math.cos(i/18*TAU)*r,y,r+Math.sin(i/18*TAU)*r]);L.face(p,rgb,.18,.95,1.2);for(let i=0;i<2;i++){const c=Math.cos(rot+i*Math.PI/2)*r,d=Math.sin(rot+i*Math.PI/2)*r;L.line([[a-c,y,r-d],[a+c,y,r+d]],rgb,.6,1)}}};return L}};return G}
 // Holo-Haus: Grundriss 10,14 x 10,59 m, Dach 35 Grad, Garage unten, PV auf der Straßenseite
 function haus(G,o,lit=0,fine=1){const h=G.obj(o),w=5.07,d=5.3,e=7.6,f=e+3.7,W=fine?1.1:.9;
  for(const[z,H]of fine?[[0,2.7],[2.7,2.8],[5.5,2.1]]:[[0,e]])h.box(-w,-d,z,2*w,2*d,H,WIRE,.045,.42,W);
@@ -70,26 +70,26 @@ function held(cv,heute){let los=0,drag=0,px=null;cv.onpointerdown=e=>{px=e.clien
  for(const y of[8.6,13.4])G.line([[-42,y,0],[42,y,0]],WIRE,.35);
  // Nur zeigen, was gemeldet ist: Wagen, solange etwas erwartet wird, Paket an der Tür erst nach der Zustellmeldung
  if(!faehrt)los=0;else if(!los)los=t;
- const an=still?1:Math.min(1,(t-los)/5000),X=-46+(wide?35:39.5)*(1-(1-an)**3)+(still?0:an*Math.sin((t-los)/2600)*1.3);
- if(faehrt){G.line([[-42,11,0],[42,11,0]],RGB.unterwegs,.22,2);for(let a=X+7;a<2.4;a+=1.5)G.line([[a,11,0],[a+.8,11,0]],'225,252,255',.6,1.8);G.line([[2.9,11,0],[2.9,6.6,0]],'225,252,255',.35,1.6);G.glow([[-42,11,0],[Math.max(-42,X),11,0]],RGB.unterwegs,2.4);
+ const an=still?1:Math.min(1,(t-los)/5000),X=-46+(wide?35:39.5)*(1-(1-an)**3),fahrt=still?0:(t-los)/900; // am Ziel rollt die Straße, nicht der Wagen zurück
+ if(faehrt){G.line([[-42,11,0],[42,11,0]],RGB.unterwegs,.22,2);for(let a=X+7+1.5-fahrt%1.5;a<2.4;a+=1.5)G.line([[a,11,0],[a+.8,11,0]],'225,252,255',.6,1.8);G.line([[2.9,11,0],[2.9,6.6,0]],'225,252,255',.35,1.6);G.glow([[-42,11,0],[Math.max(-42,X),11,0]],RGB.unterwegs,2.4);
   for(let i=0;i<9;i++){const a=((i/9+(still?0:t/5200))%1)*84-42;if(a<X-1)G.glow([[a,11,0],[a+1.3,11,0]],'225,252,255',1.8)}}
  haus(G,{x:0,y:0},da?1:.25);
  if(da){for(let i=0;i<Math.min(da,3);i++)paket(G,{x:2.9+[0,1.7,.8][i],y:6.4+[0,.2,1.7][i],r:.2+i*.35});const k=still?.4:(t/2200)%1;G.ring([2.9,6.4],.8+k*3.4,RGB.heute,(1-k)*.9,2)}
- if(faehrt)wagen(G,{x:X,y:11},'255,206,80',X*1.6,1);
+ if(faehrt)wagen(G,{x:X,y:11},'255,206,80',(X+fahrt)*1.6,1);
  if(n){const T=n.title.length>24?n.title.slice(0,23)+'…':n.title;if(n.status==='zugestellt')pill(x,G.P([2.9,6.2,3]),'Zugestellt: '+T,RGB.heute,w);else pill(x,G.P([Math.max(-13,X)+2,11,3.6]),T+', '+n.carrier_name,'255,206,80',w)}})}
 // Kleine Strecke je Paket
 const AT={bestellt:.075,unterwegs:.47,heute:.78,abholbereit:.66,problem:.56,zugestellt:.915};
 function strecke(cv,go){const s=cv.dataset.s,v=+cv.dataset.v,c=RGB[s],to=AT[s],from=s==='bestellt'?to:go===2?Math.max(.1,to-.31):.1,t0=performance.now(),dr=/unter|heute/.test(s);
  const pos=k=>[-19+38*k,[Math.sin(k*5.6)*3.4,-Math.sin(k*5.2)*3.2,Math.sin(k*7.6+.6)*2.6][v]*(1-k*.45),0];
- scene(cv,(x,w,h,t)=>{const e=still||!go?1:Math.min(1,(t-t0)/2200),k=from+(to-from)*(1-(1-e)**3)+(dr&&e===1&&!still?Math.sin((t-t0-2200)/1500)*.03:0);
+ scene(cv,(x,w,h,t)=>{const e=still||!go?1:Math.min(1,(t-t0)/2200),k=from+(to-from)*(1-(1-e)**3),fahrt=dr&&!still?(t-t0)/900:0;
  const G=cam(x,{yaw:-.12+(still?0:Math.sin(t/7000+v)*.09),pitch:.5,S:Math.min(w/49,h/14),cx:w/2,cy:h*.58,D:80}),seg=(a,b,n=26)=>Array.from({length:n+1},(_,i)=>pos(a+(b-a)*i/n));
  for(const y of[-7,-3.5,0,3.5,7])G.line([[-26,y,0],[26,y,0]],WIRE,.09);for(let a=-24;a<=24;a+=4)G.line([[a,-7,0],[a,7,0]],WIRE,.09);
- for(let i=0;i<22;i++){const a=k+(1-k)*i/22;G.line([pos(a),pos(a+(1-k)/46)],WIRE,.6,1.6)}
+ for(let i=0;i<22;i++){const a=k+(1-k)*(i+1-fahrt%1)/22;if(a<=1)G.line([pos(a),pos(a+(1-k)/46)],WIRE,.6,1.6)}
  G.glow(seg(0,k),c,2.1);if(!still)for(let i=0;i<4;i++){const a=((i/4+t/4200)%1)*k;if(a<k-.03)G.glow([pos(a),pos(a+.014)],'235,252,255',1.6)}
  const H=G.obj({x:-20,y:pos(0)[1]-1.2});for(let i=0;i<3;i++)H.ext([[i*2-3,0],[i*2-3,3.6],[i*2-1,2.5],[i*2-1,0]],-1.8,1.8,WIRE,.09,.65,1);H.face([[-1,1.8,0],[1,1.8,0],[1,1.8,1.7],[-1,1.8,1.7]],c,.25,.9,1);
  const q=pos(k),n=pos(k+.01),r=Math.atan2(n[1]-q[1],n[0]-q[0]),puls=still?.5:(t/2200)%1,F=pos(1),on=s==='heute'||s==='zugestellt';
  haus(G,{x:F[0]+1.6,y:F[1]-2.2,s:.46},on?.75+(still?0:Math.sin(t/900)*.2):0,0);
- if(dr){if(s==='heute')G.ring(q,1.5+puls*3,c,(1-puls)*.7,1.6);wagen(G,{x:q[0]-3.2*Math.cos(r),y:q[1]-3.2*Math.sin(r),r,s:1.05},s==='heute'?'255,206,80':c,k*38*1.6,1)}
+ if(dr){if(s==='heute')G.ring(q,1.5+puls*3,c,(1-puls)*.7,1.6);wagen(G,{x:q[0]-3.2*Math.cos(r),y:q[1]-3.2*Math.sin(r),r,s:1.05},s==='heute'?'255,206,80':c,(k*38+fahrt)*1.6,1)}
  else if(s==='abholbereit'){const L=G.obj({x:q[0],y:q[1]-.4});G.ring(q,2.4+puls*3,c,(1-puls)*.7,1.6);L.box(-2.6,-1.7,0,5.2,3.4,3,WIRE,.09,.65,1);for(let i=0;i<5;i++)L.face([[-2.8+i*1.12,1.7,3.2],[-1.68+i*1.12,1.7,3.2],[-1.68+i*1.12,2.9,2.4],[-2.8+i*1.12,2.9,2.4]],c,i%2?.12:.5,.9,1);paket(G,{x:q[0],y:q[1]+.4,z:.5+(still?0:Math.sin(t/700)*.18),r:still?.5:t/2600})}
  else if(s==='bestellt'){G.ring(q,1.2+puls*2.6,c,(1-puls)*.7,1.6);paket(G,{x:q[0],y:q[1]+.3,z:.4+(still?0:Math.sin(t/700)*.18),s:1.2,r:still?.5:t/2600})}
  else if(s==='problem'){wagen(G,{x:q[0]-6*Math.cos(r),y:q[1]-6*Math.sin(r),r,s:1.05},c,0,0);const B=G.obj({x:q[0]+1.6,y:q[1],r}),a=still?0:Math.max(0,Math.sin(t/1100))*.16;B.box(-.25,2,0,.5,.5,2.6,WIRE,.2,.9,1);for(let i=0;i<5;i++){const z=j=>2+Math.sin(a)*j;B.face([[0,2-i,z(i)],[0,1-i,z(i+1)],[0,1-i,z(i+1)+.6],[0,2-i,z(i)+.6]],i%2?'235,245,252':c,.75,.9,1)}

@@ -284,6 +284,7 @@ class ShippingMail:
     window: str | None = None
     several: bool = False
     place: str | None = None
+    city: str | None = None  # Ort der Lieferadresse, falls nichts Genaueres genannt ist
     delivered_time: str | None = None  # nur wenn die Mail die Uhrzeit nennt
     text: str = ""
 
@@ -490,6 +491,12 @@ def _delivery(text: str, when: datetime) -> tuple[str | None, str | None]:
     return None, None
 
 
+# Amazon nennt den Empfänger als „Name – Ort“ direkt über der Bestellnummer
+CITY = re.compile(
+    r"^[^\n–—]{1,60}?[ ][–—-][ ]+([A-ZÄÖÜ][^\n\d]{1,40}?)[ ]*\n+[ ]*Bestell(?:nr|nummer)\b", re.M
+)
+
+
 def _place(text: str) -> str | None:
     """Liest den Lieferort. Adressen und Datumsangaben werden nie übernommen."""
     if match := PLACE_LABEL.search(text):
@@ -605,6 +612,7 @@ def parse_mail(raw: bytes, when: datetime) -> ShippingMail | None:
         eta, eta_end = when.date().isoformat(), None
     delivered = DELIVERED_AT.search(text[:2500]) if status == STATUS_DELIVERED else None
     window = WINDOW.search(subject) or WINDOW.search(text[:2500])
+    city = CITY.search(text[:4000]) if carrier == "amazon" else None
     return ShippingMail(
         carrier=carrier,
         status=status,
@@ -614,6 +622,7 @@ def parse_mail(raw: bytes, when: datetime) -> ShippingMail | None:
         orders=orders,
         eta=eta,
         eta_end=eta_end,
+        city=city.group(1).strip() if city else None,
         window=(
             f"{window.group(1)}–{window.group(2)}".replace(".", ":")
             if window and status in (STATUS_TODAY, STATUS_TRANSIT, STATUS_ORDERED)

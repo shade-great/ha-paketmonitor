@@ -41,7 +41,7 @@ Einen Button fürs Haupt-Dashboard gibt es in [`beispiele/button.yaml`](beispiel
 
 ## Woher die Angaben kommen
 - **Lieferuhrzeit:** Zeitfenster oder Zustellzeit aus der Mail. „ca.“ bedeutet: Zeitpunkt der Zustellmail.
-- **Lieferort:** nur, wenn die Mail ihn nennt. Adressen werden nie übernommen.
+- **Lieferort:** nur, wenn die Mail ihn nennt. Bei Amazon erscheint sonst der Ort der Lieferadresse. Straße, Hausnummer und Name werden nie übernommen.
 - **Tage seit Versand:** ab der ersten Versandmail, bei „Bestellt“ ab der Bestellung.
 - **Strecke:** zeigt den Status, nicht den Standort.
 - Stornierte Pakete wandern sofort ins Archiv, Pakete ohne neue Mail nach 21 Tagen, offene Bestellungen nach 60 Tagen.

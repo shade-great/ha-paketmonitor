@@ -5,6 +5,8 @@
 - Kommt ein für heute angekündigtes Paket nicht, bleibt der Termin als „war erwartet“ sichtbar.
 - Kommt die Bestellmail erst nach der Versandmail an, wird ein fehlender Liefertermin daraus ergänzt.
 - Die große Szene zeigt nur noch, was gemeldet ist: Der Lieferwagen ist unterwegs, das Paket liegt erst nach der Zustellmeldung vor der Tür.
+- Lieferort: Bei Amazon erscheint der Ort der Lieferadresse, bis ein genauer Ablageort gemeldet wird.
+- Die Räder des Lieferwagens drehen sich in Fahrtrichtung.
 - Weitergeleitete Mails: Das ursprüngliche Versanddatum wird in mehr Schreibweisen erkannt.
 - Offene Pakete, die eine ältere Version ohne Liefertermin gespeichert hat, werden nach dem Update einmal ergänzt.
 

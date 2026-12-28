@@ -77,3 +77,9 @@ def test_weitergeleitet_ankunft_wochentag(sent, br):
     body = f"From: Amazon.de <versandbestaetigung@amazon.de>\nSent:{br}{sent}\nTo: max@example.com\nSubject: Versendet: 2 „Seife Lavendel...“\n\nMeine Bestellungen\n\nDein Paket wurde versendet!\n\nBestellt\n\nVersendet\n\nIn Zustellung\n\nZugestellt\n\nAnkunft Montag\n\nMax – Musterstadt\n\nBestellnr. 999-1111111-2222222\n\nLieferung verfolgen"
     r = parse_mail(mail("Max <max@example.com>", "FW: Versendet: 2 „Seife Lavendel...“", body), w)
     assert (r.status, r.title, r.eta, r.when) == ("unterwegs", "Seife Lavendel", "2026-12-28", datetime(2026, 12, 23, 0, 23, tzinfo=z))
+
+@pytest.mark.parametrize("ort", ["Musterstadt", "Bad Säckingen", "Villingen-Schwenningen"])
+def test_amazon_zustellung_heute(ort):
+    b = f"Meine Bestellungen\n\nPaket befindet sich in Zustellung!\n\nBestellt\n\nVersendet\n\nIn Zustellung\n\nZugestellt\n\nZustellung heute 14:15 - 17:15\n\nMax – {ort}\nBestellnr. 999-1111111-2222222\n\nLieferung verfolgen"
+    r = parse_mail(mail("Amazon.de <order-update@amazon.de>", "In Zustellung: „Controller Wireless...“", b), W)
+    assert (r.status, r.window, r.city, r.place, r.eta) == ("heute", "14:15–17:15", ort, None, "2026-05-04")

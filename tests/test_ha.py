@@ -309,3 +309,6 @@ async def test_update_mit_versand_und_bestellmail(hass, imap, hass_storage):
     (s,) = state(hass).attributes["pakete"]
     assert (s["status"], s["eta"]) == ("heute", "2026-12-28") and [h["time"][:10] for h in s["history"]] == ["2026-12-22", "2026-12-23"]
     assert [c.data["title"] for c in calls] == ["Amazon: Seife kommt heute"]
+    assert s["place"] == "Musterstadt"
+    imap.add(mail(A.format("order-update"), "Zugestellt: 2 „Seife...“", "Max – Musterstadt\nBestellnr. 999-1111111-2222221\n\nDein Paket wurde im Briefkasten abgelegt.", when=datetime.fromisoformat("2026-12-28T10:09:00+01:00"))); await refresh(hass, e)
+    (s,) = state(hass).attributes["pakete"]; assert (s["status"], s["place"]) == ("zugestellt", "Briefkasten")

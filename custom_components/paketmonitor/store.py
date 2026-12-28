@@ -196,6 +196,7 @@ class ParcelList:
             )
             if entry is None:
                 continue
+            parcel["place"] = parcel["place"] or mail.place or mail.city
             if _time(entry["time"]) - mail.when > timedelta(hours=12):
                 # Versanddatum statt Datum der Weiterleitung
                 if parcel["updated"] == entry["time"]:
@@ -248,6 +249,7 @@ class ParcelList:
             if mail.status == STATUS_ORDERED and parcel["status"] not in (None, STATUS_ORDERED):
                 # Nachgereichte Bestellmail: nur ergänzen, was noch fehlt
                 parcel["orders"] = parcel["orders"] or mail.orders
+                parcel["place"] = parcel["place"] or mail.city
                 if parcel["status"] == STATUS_TRANSIT and not parcel["eta"]:
                     parcel["eta"], parcel["eta_end"] = mail.eta, mail.eta_end
                 continue
@@ -258,7 +260,7 @@ class ParcelList:
             if mail.eta:
                 parcel["eta"], parcel["eta_end"] = mail.eta, mail.eta_end
             parcel["window"] = mail.window
-            parcel["place"] = mail.place or parcel["place"]
+            parcel["place"] = mail.place or parcel["place"] or mail.city
             parcel["delivered_time"] = mail.delivered_time
             parcel["updated"] = mail.when.isoformat()
             if parcel["status"] != mail.status:
