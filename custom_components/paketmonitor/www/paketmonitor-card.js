@@ -24,7 +24,7 @@ const kurve=id=>[...id].reduce((a,c)=>(a*31+c.charCodeAt(0))%9973,7)%3;
 // ---- Kleine 3D-Engine im Stil des Holo-Hauses: Glasflächen, feine Kanten, Lichtleitungen ----
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches,TAU=Math.PI*2,WIRE='160,196,230';
 const RGB={bestellt:'190,150,255',unterwegs:'25,220,245',heute:'53,240,140',abholbereit:'255,213,46',problem:'255,122,89',zugestellt:'169,196,222',storniert:'143,163,182'};
-const ez=k=>k<0?0:k>1?1:k*k*(3-2*k),scenes=new Set();let last=0;
+const scenes=new Set();let last=0;
 const seen=new IntersectionObserver(es=>es.forEach(e=>{e.target._on=e.isIntersecting}),{rootMargin:'80px'});
 function scene(cv,draw){const x=cv.getContext('2d'),o={cv,draw:t=>{const w=cv.clientWidth,h=cv.clientHeight,q=Math.min(2,devicePixelRatio||1);if(!w)return;if(cv.width!==Math.round(w*q)||cv.height!==Math.round(h*q)){cv.width=Math.round(w*q);cv.height=Math.round(h*q)}x.setTransform(q,0,0,q,0,0);x.clearRect(0,0,w,h);x.lineJoin=x.lineCap='round';draw(x,w,h,t)}};
  scenes.add(o);cv._on=true;seen.observe(cv);if(cv.isConnected)o.draw(performance.now());start();return o}
@@ -63,18 +63,20 @@ function wagen(G,o,rgb,rot,licht){const v=G.obj(o),st=[rgb,.13,.95,1.3];
 function paket(G,o){const p=G.obj(o),Y='255,206,80';p.box(-.6,-.6,0,1.2,1.2,1.1,Y,.24,1,1.3);p.line([[-.15,.6,0],[-.15,.6,1.1],[-.15,-.6,1.1]],Y,.9,1);p.line([[.15,.6,0],[.15,.6,1.1],[.15,-.6,1.1]],Y,.9,1)}
 function pill(x,q,txt,rgb,w){x.font='600 13px Roboto,system-ui,sans-serif';const b=x.measureText(txt).width+34,a=Math.max(8,Math.min(w-b-8,q[0]-b/2)),y=q[1]-30;x.beginPath();x.roundRect(a,y,b,28,9);for(const[k,o]of[[7,.1],[3.5,.2]]){x.strokeStyle=`rgba(${rgb},${o})`;x.lineWidth=k;x.stroke()}x.fillStyle='rgba(8,14,22,.92)';x.fill();x.strokeStyle=`rgb(${rgb})`;x.lineWidth=1.3;x.stroke();x.fillStyle=`rgb(${rgb})`;x.beginPath();x.arc(a+14,y+14,4,0,TAU);x.fill();x.fillStyle='#eef6fd';x.textBaseline='middle';x.fillText(txt,a+24,y+14.5)}
 // Große Szene oben, mit dem Finger drehbar
-function held(cv,heute){let drag=0,px=null;cv.onpointerdown=e=>{px=e.clientX;cv.setPointerCapture(e.pointerId)};cv.onpointermove=e=>{if(px!==null){drag-=(e.clientX-px)*.008;px=e.clientX;if(still)scenes.forEach(o=>o.cv===cv&&o.draw(0))}};cv.onpointerup=cv.onpointercancel=()=>px=null;
- scene(cv,(x,w,h,t)=>{const hs=heute(),n=hs[Math.floor(t/13000)%(hs.length||1)],u=still?.56:(t/13000)%1,wide=w>760,S=Math.min(w/33,h/22.5);
+function held(cv,heute){let los=0,drag=0,px=null;cv.onpointerdown=e=>{px=e.clientX;cv.setPointerCapture(e.pointerId)};cv.onpointermove=e=>{if(px!==null){drag-=(e.clientX-px)*.008;px=e.clientX;if(still)scenes.forEach(o=>o.cv===cv&&o.draw(0))}};cv.onpointerup=cv.onpointercancel=()=>px=null;
+ scene(cv,(x,w,h,t)=>{const hs=heute(),n=hs[Math.floor(t/6000)%(hs.length||1)],da=hs.filter(p=>p.status==='zugestellt').length,faehrt=hs.length>da,wide=w>760,S=Math.min(w/33,h/22.5);
  const G=cam(x,{yaw:.5+(still?0:Math.sin(t/9000)*.16)+drag,pitch:.42,S,cx:wide?w*.66:w*.5,cy:h*.7});
  for(const[r,a]of[[11.5,.22],[17,.3],[17.4,.12]])G.ring([0,2],r,WIRE,a);for(let i=0;i<48;i++){const a=i/48*TAU,l=i%4?.5:1.3;G.line([[Math.cos(a)*17,2+Math.sin(a)*17,0],[Math.cos(a)*(17+l),2+Math.sin(a)*(17+l),0]],WIRE,.35)}
  for(const y of[8.6,13.4])G.line([[-42,y,0],[42,y,0]],WIRE,.35);
- const X=u<.34?-44+39*(1-(1-u/.34)**3):u<.66?-5:-5+58*((u-.66)/.34)**2;
- if(n){G.line([[-42,11,0],[42,11,0]],RGB.unterwegs,.22,2);G.glow([[-42,11,0],[Math.max(-42,Math.min(42,X)),11,0]],RGB.unterwegs,2.4);
+ // Nur zeigen, was gemeldet ist: Wagen, solange etwas erwartet wird, Paket an der Tür erst nach der Zustellmeldung
+ if(!faehrt)los=0;else if(!los)los=t;
+ const an=still?1:Math.min(1,(t-los)/5000),X=-46+(wide?35:39.5)*(1-(1-an)**3)+(still?0:an*Math.sin((t-los)/2600)*1.3);
+ if(faehrt){G.line([[-42,11,0],[42,11,0]],RGB.unterwegs,.22,2);for(let a=X+7;a<2.4;a+=1.5)G.line([[a,11,0],[a+.8,11,0]],'225,252,255',.6,1.8);G.line([[2.9,11,0],[2.9,6.6,0]],'225,252,255',.35,1.6);G.glow([[-42,11,0],[Math.max(-42,X),11,0]],RGB.unterwegs,2.4);
   for(let i=0;i<9;i++){const a=((i/9+(still?0:t/5200))%1)*84-42;if(a<X-1)G.glow([[a,11,0],[a+1.3,11,0]],'225,252,255',1.8)}}
- const da=u>.52&&u<.95?1:0,lit=n?ez((u-.5)/.07)*(1-ez((u-.93)/.06)):.25;haus(G,{x:0,y:0},lit);
- if(n){if(u>.38&&u<.97){const k=ez((u-.38)/.13);paket(G,{x:-4.4+7.3*k,y:9.8-3.6*k,z:Math.sin(k*Math.PI)*2.2,r:k*TAU*.5})}
-  if(da){const k=((u-.52)*13/2.2)%1;G.ring([2.9,6.2],.8+k*3.4,RGB.heute,(1-k)*.9,2)}
-  wagen(G,{x:X,y:11},'255,206,80',X*1.6,1);if(u>.5&&u<.95)pill(x,G.P([2.9,6.2,3]),'Paket abgelegt',RGB.heute,w);else pill(x,G.P([Math.max(-13,Math.min(13,X))+2,11,3.6]),(n.title.length>24?n.title.slice(0,23)+'…':n.title)+', '+n.carrier_name,'255,206,80',w)}})}
+ haus(G,{x:0,y:0},da?1:.25);
+ if(da){for(let i=0;i<Math.min(da,3);i++)paket(G,{x:2.9+[0,1.7,.8][i],y:6.4+[0,.2,1.7][i],r:.2+i*.35});const k=still?.4:(t/2200)%1;G.ring([2.9,6.4],.8+k*3.4,RGB.heute,(1-k)*.9,2)}
+ if(faehrt)wagen(G,{x:X,y:11},'255,206,80',X*1.6,1);
+ if(n){const T=n.title.length>24?n.title.slice(0,23)+'…':n.title;if(n.status==='zugestellt')pill(x,G.P([2.9,6.2,3]),'Zugestellt: '+T,RGB.heute,w);else pill(x,G.P([Math.max(-13,X)+2,11,3.6]),T+', '+n.carrier_name,'255,206,80',w)}})}
 // Kleine Strecke je Paket
 const AT={bestellt:.075,unterwegs:.47,heute:.78,abholbereit:.66,problem:.56,zugestellt:.915};
 function strecke(cv,go){const s=cv.dataset.s,v=+cv.dataset.v,c=RGB[s],to=AT[s],from=s==='bestellt'?to:go===2?Math.max(.1,to-.31):.1,t0=performance.now(),dr=/unter|heute/.test(s);
@@ -177,7 +179,7 @@ class PaketmonitorCard extends HTMLElement{
   const key=[a&&a.last_updated,a&&a.state,b&&b.last_updated,b&&b.state,c&&c.state,new Date().toDateString()].join();if(key===this.key)return;this.key=key;
   this.miss=!a?'Der Paketmonitor ist nicht eingerichtet. Füge ihn unter „Geräte & Dienste“ hinzu.':a.state==='unavailable'?'Das Postfach ist gerade nicht erreichbar. Prüfe das App-Passwort in der Integration.':'';
   this.P=(a&&a.attributes.pakete)||[];this.A=(b&&b.attributes.pakete)||[];this.last=c&&!isNaN(Date.parse(c.state))?c.state:null;this.draw()}
- draw(){if(!this.ready)this.frame();this.tiles();this.list();this.arch();this.stand();if(!this.scenes){this.scenes=1;const o=this.$('hero'),n=o.cloneNode();o.replaceWith(n);held(n,()=>this.P.filter(p=>p.status==='heute'))}}
+ draw(){if(!this.ready)this.frame();this.tiles();this.list();this.arch();this.stand();if(!this.scenes){this.scenes=1;const o=this.$('hero'),n=o.cloneNode();o.replaceWith(n);held(n,()=>this.P.filter(p=>p.status==='heute'||p.status==='zugestellt'&&diff(dt(p.updated),new Date())===0))}}
  frame(){this.ready=1;this.shadowRoot.innerHTML=`<style>${CSS}</style><div class="w"><section class="hero"><canvas id="hero" role="img" aria-label="Holo-Haus mit Lieferwagen"></canvas><header><h1 id="ttl"></h1><p id="sub"></p></header></section><main>
 <div class="bar"><small id="std"></small><button class="btn sec" id="ref"><svg id="rico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2 6.3M20 4v7h-7"/></svg><span id="rt">Jetzt abrufen</span></button></div>
 <div class="tiles" id="tiles"></div><h2 id="lh"></h2><div id="list"></div><p id="none" hidden></p>
@@ -200,7 +202,7 @@ class PaketmonitorCard extends HTMLElement{
   t.style.left=Math.max(12,Math.min(innerWidth-w-12,r.left+r.width/2-w/2))-z.left+'px';t.style.top=(r.bottom+h+8>innerHeight?Math.max(8,r.top-h-4):r.bottom+2)-z.top+oy+'px';t.classList.add('on')}
  tiles(){const P=this.P,h=P.filter(p=>p.status==='heute');
   this.$('tiles').innerHTML=TILES.map((t,i)=>`<div class="tile" data-on="${this.flt===i?1:0}" style="--c:var(--${t[1]})"><button data-t="${i}" aria-pressed="${this.flt===i}"><b>${P.filter(p=>t[2].includes(p.status)).length}</b>${t[0]}</button>${info(t[0]==='Zu klären'?'klaeren':t[1])}</div>`).join('');
-  this.$('ttl').textContent=h.length?`Heute ${h.length===1?'kommt 1 Paket':'kommen '+h.length+' Pakete'}`:'Heute kommt kein Paket';
+  const da=this.P.filter(p=>p.status==='zugestellt'&&diff(dt(p.updated),new Date())===0);this.$('ttl').textContent=h.length?`Heute ${h.length===1?'kommt 1 Paket':'kommen '+h.length+' Pakete'}`:da.length?`Heute ${da.length===1?'wurde 1 Paket':'wurden '+da.length+' Pakete'} zugestellt`:'Heute kommt kein Paket';
   const nx=P.filter(p=>(p.status==='unterwegs'||p.status==='bestellt')&&p.eta&&diff(dt(p.eta_end||p.eta),new Date())>=0).sort((a,b)=>a.eta<b.eta?-1:1)[0];
   this.$('sub').textContent=this.miss||(h.length===1?`${h[0].title}, ${h[0].window?'zwischen '+h[0].window.replace('–',' und ')+' Uhr':'Uhrzeit noch offen'}`:h.length?h.map(p=>p.title).slice(0,3).join(', ')+(h.length>3?' und weitere':''):nx?`Als Nächstes: ${nx.title}, ${nx.eta_end?tag(nx.eta)+' bis '+tag(nx.eta_end):tag(nx.eta)}`:P.some(p=>p.status==='unterwegs')?'Ein Liefertermin steht noch nicht fest.':'Gerade ist nichts unterwegs.')}
  card(p){const s=st(p.status),on=this.open.has(p.id);return `<article class="p" data-id="${esc(p.id)}" data-s="${s}" style="--c:var(--${s})"><div class="top"><div><h3>${esc(p.title)}</h3><small>${esc(p.carrier_name)}</small></div><div class="st">${S[s][0]}${info(s)}</div></div><canvas class="rt" data-s="${s}" data-v="${kurve(p.id)}" role="img" aria-label="Symbolische Strecke, Status ${S[s][0]}"></canvas>${facts(p)}<button class="more" data-f="${esc(p.id)}" aria-expanded="${on}">Verlauf${chev}</button><div class="fold${on?' on':''}"><div>${hist(p)}</div></div></article>`}

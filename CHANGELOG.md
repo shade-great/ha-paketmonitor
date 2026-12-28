@@ -4,6 +4,7 @@
 - Pakete wechseln am angekündigten Liefertag auf „Kommt heute“, auch ohne neue Mail. Meldung und Ereignis dazu kommen ab 7 Uhr.
 - Kommt ein für heute angekündigtes Paket nicht, bleibt der Termin als „war erwartet“ sichtbar.
 - Kommt die Bestellmail erst nach der Versandmail an, wird ein fehlender Liefertermin daraus ergänzt.
+- Die große Szene zeigt nur noch, was gemeldet ist: Der Lieferwagen ist unterwegs, das Paket liegt erst nach der Zustellmeldung vor der Tür.
 - Weitergeleitete Mails: Das ursprüngliche Versanddatum wird in mehr Schreibweisen erkannt.
 - Offene Pakete, die eine ältere Version ohne Liefertermin gespeichert hat, werden nach dem Update einmal ergänzt.
 
