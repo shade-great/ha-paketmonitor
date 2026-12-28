@@ -22,6 +22,7 @@ DEFAULT_LOOKBACK = 14  # Tage, nur für den ersten Abruf
 DEFAULT_ARCHIVE_AFTER = 1  # Tage nach der Zustellung bis zum Archiv
 DEFAULT_ARCHIVE_DAYS = 90  # Aufbewahrung im Archiv
 ORDER_STALE_DAYS = 60  # Bestellungen dürfen länger ohne neue Mail bleiben
+ANNOUNCE_HOUR = 7  # „Kommt heute“ ohne neue Mail nicht mitten in der Nacht melden
 PARSER_VERSION = 2  # erhöht: vorhandene Mails werden einmal nachgelesen
 MAX_ARCHIVE = 200  # Obergrenze, damit die Übersicht schnell bleibt
 STALE_DAYS = 21  # Pakete ohne neue Mail wandern danach ins Archiv

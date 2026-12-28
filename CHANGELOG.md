@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.4.1
+- Pakete wechseln am angekündigten Liefertag auf „Kommt heute“, auch ohne neue Mail. Meldung und Ereignis dazu kommen ab 7 Uhr.
+- Kommt ein für heute angekündigtes Paket nicht, bleibt der Termin als „war erwartet“ sichtbar.
+
 ## 1.4.0
 - Sensor „Nächste Lieferung“ mit Tag, Shop, Paketdienst und Zeitfenster.
 - Ereignis „Paketstatus geändert“ als Auslöser für Automationen.

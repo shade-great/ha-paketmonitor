@@ -243,3 +243,21 @@ async def test_neue_entitaeten(hass, imap):
     imap.password = "geheim"; await refresh(hass, e); assert g("binary_sensor.paketmonitor_postfach").state == "on" and g(ev).last_updated == x.last_updated
     imap.add(fwd(D, "Ihre LAMPENWELT Sendung liegt am gewünschten Ablageort", f"Sendungsnummer {DN}", n + timedelta(minutes=1))); await refresh(hass, e)
     assert g(ev).attributes["event_type"] == "zugestellt" and g("sensor.paketmonitor_naechste_lieferung").state == "unknown" and g("calendar.paketmonitor_lieferungen").state == "off"
+
+@pytest.mark.freeze_time("2026-12-27 12:00:00+00:00")
+async def test_liefertag_ohne_neue_mail(hass, imap, freezer):
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    at = lambda s: freezer.move_to(datetime.fromisoformat(s + "+01:00")); g = lambda i: hass.states.get(i)
+    A1 = lambda t, d, n: mail(A.format("versandbestaetigung"), f"Versendet: „{t}...“", f"999-1111111-222222{n}\nZustellung: {d}", when=datetime.fromisoformat("2026-12-27T10:00:00+01:00"))
+    imap.add(A1("Controller", "28.12.2026", 1)); imap.add(A1("Buch", "28.12.2026 bis 30.12.2026", 2))
+    e, calls = await setup(hass, imap); st = lambda: {x["title"]: (x["status"], x["eta"]) for x in g("sensor.paketmonitor_pakete").attributes["pakete"]}
+    assert st()["Controller"] == ("unterwegs", "2026-12-28") and g("sensor.paketmonitor_heute").state == "0"
+    at("2026-12-28T00:05:00"); await refresh(hass, e)
+    assert st() == {"Controller": ("heute", "2026-12-28"), "Buch": ("unterwegs", "2026-12-28")} and g("sensor.paketmonitor_heute").state == "1" and not calls
+    at("2026-12-28T07:05:00"); await refresh(hass, e); await refresh(hass, e)
+    assert len(calls) == 1 and "Controller kommt heute" in calls[0].data["title"] and g("event.paketmonitor_paketstatus").attributes["event_type"] == "heute"
+    imap.add(mail(A.format("versandbestaetigung"), "Versendet: „Controller...“", "999-1111111-2222221\nZustellung: 28.12.2026", when=datetime.fromisoformat("2026-12-28T08:00:00+01:00")))
+    at("2026-12-28T08:05:00"); await refresh(hass, e); assert st()["Controller"][0] == "heute" and len(calls) == 1
+    at("2026-12-29T00:05:00"); await refresh(hass, e); assert st()["Controller"] == ("unterwegs", "2026-12-28") and len(calls) == 1
+    assert g("sensor.paketmonitor_naechste_lieferung").attributes["title"] == "Buch"
+    at("2026-12-30T09:00:00"); await refresh(hass, e); assert st()["Controller"][0] == "unterwegs" and "announce" not in g("sensor.paketmonitor_pakete").attributes["pakete"][0]

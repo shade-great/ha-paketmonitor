@@ -4,7 +4,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'); // M
 const S={
 bestellt:['Bestellt','Der Händler hat deine Bestellung bestätigt, das Paket ist aber noch nicht unterwegs. Der Liefertermin ist eine Prognose des Händlers.','Du musst nichts tun. Mit der Versandmail wechselt der Status.'],
 unterwegs:['Unterwegs','Der Händler hat das Paket übergeben, der Paketdienst transportiert es. Wo genau es gerade ist, steht nicht in den Mails.','Du musst nichts tun.'],
-heute:['Kommt heute','Das Paket ist im Zustellfahrzeug und soll heute ankommen. Das Zeitfenster stammt vom Paketdienst und kann sich verschieben.','Wenn niemand da ist: Ablageort beim Paketdienst festlegen.'],
+heute:['Kommt heute','Das Paket ist für heute angekündigt. Termin und Zeitfenster stammen aus den Mails und können sich verschieben.','Wenn niemand da ist: Ablageort beim Paketdienst festlegen.'],
 abholbereit:['Abholbereit','Das Paket wartet in einer Filiale, einem Paketshop oder einer Packstation. Es wird nicht noch einmal zugestellt.','Vor Ablauf der Frist abholen, sonst geht es zurück.'],
 problem:['Zustellproblem','Die Zustellung hat nicht geklappt oder verzögert sich, zum Beispiel weil niemand da war oder die Adresse unklar ist.','Sendungsverfolgung öffnen und prüfen, ob du etwas angeben musst.'],
 zugestellt:['Zugestellt','Der Paketdienst meldet, dass das Paket übergeben oder am genannten Ort abgelegt wurde.','Nichts gefunden? Erst Ablageort und Nachbarn prüfen, dann den Händler fragen.'],

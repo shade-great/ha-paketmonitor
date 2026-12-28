@@ -224,6 +224,7 @@ class ParcelList:
             parcel["delivered_time"] = mail.delivered_time
             parcel["updated"] = mail.when.isoformat()
             if parcel["status"] != mail.status:
+                parcel.pop("announce", None)
                 parcel["status"] = mail.status
                 if mail.status == STATUS_CANCELLED:
                     self.archive[key] = self.parcels.pop(key)
@@ -232,7 +233,8 @@ class ParcelList:
         return changed
 
     def cleanup(self, now: datetime, archive_after: int, archive_days: int) -> None:
-        """Verschiebt Erledigtes ins Archiv und leert alte Archiveinträge."""
+        """Passt Status an den Tag an und pflegt das Archiv."""
+        today = now.date().isoformat()
         for key, parcel in list(self.parcels.items()):
             updated = _time(parcel["updated"])
             limit = {
@@ -241,12 +243,22 @@ class ParcelList:
             }.get(parcel["status"], STALE_DAYS)
             if now - updated > timedelta(days=limit):
                 self.archive[key] = self.parcels.pop(key)
+            elif parcel["status"] == STATUS_TODAY:
+                due = parcel["eta"] or updated.astimezone(now.tzinfo).date().isoformat()
+                if due < today:
+                    # Angekündigt, aber keine Zustellung gemeldet. Der alte Termin
+                    # bleibt stehen und erscheint als „war erwartet“.
+                    parcel.update(status=STATUS_TRANSIT, eta=due, eta_end=None, window=None)
+                    parcel.pop("announce", None)
             elif (
-                parcel["status"] == STATUS_TODAY
-                and updated.astimezone(now.tzinfo).date() < now.date()
+                parcel["status"] == STATUS_TRANSIT
+                and parcel["eta"] == today
+                and parcel["eta_end"] in (None, today)
             ):
-                # Gestern angekündigt, aber keine Zustellung gemeldet
-                parcel.update(status=STATUS_TRANSIT, eta=None, eta_end=None, window=None)
+                # Der angekündigte Liefertag ist da, auch ohne weitere Mail
+                parcel["status"] = STATUS_TODAY
+                if parcel.get("announced") != today:  # höchstens eine Meldung am Tag
+                    parcel["announce"] = True
         keep = sorted(
             (
                 (key, p)

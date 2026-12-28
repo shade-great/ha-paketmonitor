@@ -18,6 +18,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    ANNOUNCE_HOUR,
     CARRIERS,
     CONF_ARCHIVE_AFTER,
     CONF_ARCHIVE_DAYS,
@@ -145,6 +146,7 @@ class PaketmonitorCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
 
         carriers = self.options.get(CONF_CARRIERS, list(CARRIERS))
         changed: dict[str, dict[str, Any]] = {}
+        before = {key: p["status"] for key, p in self._list.parcels.items()}
         for when, raw in result.mails:
             try:
                 mail = await self.hass.async_add_executor_job(
@@ -166,6 +168,24 @@ class PaketmonitorCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
             int(self.options.get(CONF_ARCHIVE_AFTER, DEFAULT_ARCHIVE_AFTER)),
             int(self.options.get(CONF_ARCHIVE_DAYS, DEFAULT_ARCHIVE_DAYS)),
         )
+        # Wer nach der Tagesanpassung wieder den alten Status hat, wird nicht gemeldet
+        changed = {
+            key: self._list.parcels[key]
+            for key in changed
+            if key in self._list.parcels
+            and before.get(key) != self._list.parcels[key]["status"]
+        }
+        for key, parcel in self._list.parcels.items():
+            if not parcel.get("announce"):
+                continue
+            if self._quiet or now.hour >= ANNOUNCE_HOUR:
+                del parcel["announce"]
+                changed[key] = parcel
+            else:
+                changed.pop(key, None)
+        for parcel in changed.values():
+            if parcel["status"] == STATUS_TODAY:
+                parcel["announced"] = now.date().isoformat()
         self._uidvalidity = result.uidvalidity
         self._last_uid = result.last_uid
         quiet = self._quiet
@@ -175,9 +195,8 @@ class PaketmonitorCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
         await self._async_save()
         if not quiet:  # beim ersten Einlesen keine Flut an alten Meldungen
             for parcel in changed.values():
-                if parcel["id"] in self._list.parcels:
-                    async_dispatcher_send(self.hass, self.status_signal, parcel)
-                    await self._async_notify(parcel)
+                async_dispatcher_send(self.hass, self.status_signal, parcel)
+                await self._async_notify(parcel)
         return result
 
     async def _async_save(self) -> None:
